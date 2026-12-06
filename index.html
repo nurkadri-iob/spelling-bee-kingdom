@@ -1,0 +1,2384 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spelling Bee Kingdom 3D - Open World RPG &amp; Edukasi</title>
+  <meta name="description" content="Game edukasi Spelling Bee dan petualangan 3D untuk siswa Bina Talenta Graha School.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap');
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      margin: 0;
+      overflow: hidden;
+      background: #0f172a;
+      user-select: none;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    .rbx-panel {
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.88));
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      border-radius: 22px;
+      color: #f8fafc;
+    }
+
+    .rbx-btn {
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      border-radius: 14px;
+      transition: transform 0.1s ease, filter 0.15s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+    }
+
+    .rbx-btn:hover:not(:disabled) {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
+    .rbx-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.42);
+    }
+
+    .rbx-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .rbx-btn-green { background: linear-gradient(180deg, #22c55e, #15803d); color: #fff; }
+    .rbx-btn-blue { background: linear-gradient(180deg, #38bdf8, #0284c7); color: #fff; }
+    .rbx-btn-yellow { background: linear-gradient(180deg, #facc15, #ca8a04); color: #1e293b; }
+    .rbx-btn-purple { background: linear-gradient(180deg, #c084fc, #7e22ce); color: #fff; }
+    .rbx-btn-red { background: linear-gradient(180deg, #f87171, #dc2626); color: #fff; }
+    .rbx-btn-slate { background: linear-gradient(180deg, #64748b, #334155); color: #fff; }
+
+    .blur-word {
+      filter: blur(11px);
+      transition: filter 0.25s ease;
+      cursor: pointer;
+    }
+    .blur-word.revealed {
+      filter: blur(0px);
+    }
+
+    .rare-aura-card {
+      box-shadow: 0 0 18px rgba(192, 132, 252, 0.65), inset 0 0 10px rgba(232, 121, 249, 0.35);
+      border-color: rgba(216, 180, 254, 0.85) !important;
+    }
+
+    /* Custom scrollbar for modals */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+  </style>
+</head>
+<body>
+  <!-- 3D CANVAS CONTAINER -->
+  <div id="scene-container" class="fixed inset-0 z-0"></div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-5 py-2.5 rounded-2xl bg-slate-900/95 border-2 border-amber-400 text-amber-200 font-extrabold text-sm shadow-2xl"></div>
+
+  <!-- TOP HUD -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Left: Player Profile & Resources -->
+    <div class="rbx-panel px-3.5 py-2 flex flex-wrap items-center gap-2.5 pointer-events-auto">
+      <button onclick="openProfileModal()" class="flex items-center gap-2 text-left group">
+        <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center text-lg shadow">🧒</span>
+        <div>
+          <div id="hud-player-name" class="text-xs font-black text-white group-hover:text-amber-300 transition">Explorer</div>
+          <div id="hud-player-class" class="text-[10px] font-bold text-sky-300">Kelas 3 • 🌅 Pagi</div>
+        </div>
+      </button>
+
+      <div class="h-6 w-px bg-white/15 hidden sm:block"></div>
+
+      <div class="flex flex-wrap items-center gap-1.5 text-xs font-extrabold">
+        <span class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-amber-300" title="Tokens">🪙 <span id="hud-tokens">0</span></span>
+        <span class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-yellow-300" title="Emas">🥇 <span id="hud-gold">0</span></span>
+        <span class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-cyan-300" title="Diamond">💎 <span id="hud-diamonds">0</span></span>
+        <span class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-stone-300" title="Batu">🪨 <span id="hud-stones">0</span></span>
+        <span class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-emerald-300" title="Kayu">🪵 <span id="hud-wood">0</span></span>
+        <span class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-rose-300" title="Daging">🥩 <span id="hud-meat">0</span></span>
+        <span class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-lime-300" title="Pakan Pet">🍖 <span id="hud-petfood">10</span></span>
+        <span class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-white/10 text-pink-300" title="HP">❤️ <span id="hud-hp">100</span></span>
+      </div>
+    </div>
+
+    <!-- Right: Main Navigation & Settings -->
+    <div class="rbx-panel px-3 py-2 flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <button onclick="openProfileModal()" class="rbx-btn rbx-btn-blue px-3 py-1.5 text-xs">👤 Karakter &amp; Profil</button>
+      <button onclick="openGearShopModal('all')" class="rbx-btn rbx-btn-purple px-3 py-1.5 text-xs">⚔️ Gear &amp; 50 Pet</button>
+      <button onclick="openSpellingArena()" class="rbx-btn rbx-btn-green px-3 py-1.5 text-xs">🐝 Arena Spelling Bee</button>
+      <button onclick="openWorldActionModal()" class="rbx-btn rbx-btn-yellow px-3 py-1.5 text-xs">🏡 Bangun, Kebun &amp; Kendaraan</button>
+
+      <select id="voice-gender-select" onchange="changeVoiceGender(this.value)" class="bg-slate-900 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl border border-white/20 focus:outline-none">
+        <option value="female">🎙️ US Cewek</option>
+        <option value="male">🎙️ US Cowok</option>
+      </select>
+
+      <select id="island-biome-select" onchange="changeIslandBiome(this.value)" class="bg-slate-900 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl border border-white/20 focus:outline-none">
+        <option value="tropical">🏝️ Pulau Tropis</option>
+        <option value="highland">⛰️ Pegunungan &amp; Hutan</option>
+        <option value="mystic">✨ Lembah Kastil</option>
+      </select>
+
+      <button onclick="cycleTimeOfDay()" class="rbx-btn rbx-btn-slate px-2.5 py-1.5 text-xs" title="Ganti Waktu">🌓 Waktu</button>
+    </div>
+  </header>
+
+  <!-- BOTTOM LEFT: CONTROLS & COMBAT / INTERACTION BAR -->
+  <div class="fixed bottom-3 left-3 z-20 flex flex-col gap-2 max-w-md pointer-events-none">
+<div class="rbx-panel p-2.5 flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <button onclick="performActionSwing()" class="rbx-btn rbx-btn-green px-3 py-1.5 text-xs">⛏️ Tambang / Serang (F)</button>
+      <button onclick="shootRangedWeapon()" class="rbx-btn rbx-btn-blue px-3 py-1.5 text-xs">🔫 Tembak Pistol/Senapan (G)</button>
+      <button id="click-mode-btn" onclick="cycleClickMode()" class="rbx-btn rbx-btn-yellow px-3 py-1.5 text-xs">🖱️ Mode Klik: Auto (Hit/Nambang/Tembak)</button>
+      <button onclick="feedAllPets()" class="rbx-btn rbx-btn-yellow px-3 py-1.5 text-xs">🍖 Beri Makan Pet (<span id="pet-feed-timer">180s</span>)</button>
+      <button onclick="exchangeResourcesModal()" class="rbx-btn rbx-btn-purple px-3 py-1.5 text-xs">🔄 Tukar Batu/Emas</button>
+      <div class="w-full text-[11px] text-slate-300 font-semibold px-1 pt-0.5">
+        <b>WASD/Panah</b> Jalan • <b>Spasi</b> Lompat • <b>Klik Kanan + Drag</b> Putar Kamera • <b>Klik Kiri</b> Hit / Nambang / Tembak / Pilih Area
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM RIGHT: CHAT BOX WITH EMOTICONS -->
+  <div class="fixed bottom-3 right-3 z-20 w-80 sm:w-96 rbx-panel p-3 flex flex-col gap-2">
+    <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+      <span class="text-xs font-extrabold text-sky-300">💬 Chat Pemain &amp; Karakter</span>
+      <span id="active-pet-status" class="text-[11px] font-bold text-amber-300">🐾 Pet Aktif</span>
+    </div>
+
+    <div id="chat-messages" class="h-28 overflow-y-auto space-y-1.5 text-xs pr-1"></div>
+
+    <div class="flex flex-wrap gap-1">
+      <button onclick="insertEmote('😄')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">😄</button>
+      <button onclick="insertEmote('🎉')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">🎉</button>
+      <button onclick="insertEmote('🔥')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">🔥</button>
+      <button onclick="insertEmote('💎')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">💎</button>
+      <button onclick="insertEmote('🧟')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">🧟</button>
+      <button onclick="insertEmote('❤️')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">❤️</button>
+      <button onclick="insertEmote('👏')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">👏</button>
+    </div>
+
+    <form onsubmit="sendChatMessage(event)" class="flex gap-1.5">
+      <input id="chat-input-field" type="text" placeholder="Ketik pesan..." class="flex-1 bg-slate-950/90 text-white text-xs font-semibold px-3 py-2 rounded-xl border border-white/15 focus:outline-none focus:border-sky-400" />
+      <button type="submit" class="rbx-btn rbx-btn-blue px-3 py-1.5 text-xs">Kirim</button>
+    </form>
+  </div>
+
+  <!-- MODAL 1: PROFILE & CHARACTER CREATOR -->
+  <div id="profile-modal" class="hidden fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="rbx-panel max-w-4xl w-full p-5 border-sky-400 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <h2 class="text-xl font-extrabold text-sky-300">👤 Buat Karakter &amp; Profil Pemain</h2>
+        <button onclick="closeProfileModal()" class="rbx-btn rbx-btn-red px-3 py-1 text-sm">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mt-4">
+        <!-- Left: Live 3D Character & Pet Preview -->
+        <div class="md:col-span-5 bg-slate-950/85 border border-white/15 rounded-2xl p-3 flex flex-col items-center">
+          <div class="text-xs font-extrabold text-amber-300 mb-2">Preview Fisik Karakter 3D (Mata, Hidung, Mulut &amp; Pet)</div>
+          <div id="profile-preview-canvas" class="w-full h-64 rounded-xl bg-gradient-to-b from-sky-900/50 to-slate-900 border border-white/10 overflow-hidden"></div>
+          <div id="profile-equipped-summary" class="mt-2.5 text-[11px] text-slate-300 text-center font-semibold"></div>
+        </div>
+
+        <!-- Right: Form & Character Presets -->
+        <div class="md:col-span-7 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Nama Anak / Pemain</label>
+              <input id="input-player-name" type="text" maxlength="20" class="w-full bg-slate-950 text-white font-bold px-3 py-2 rounded-xl border border-white/20 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Kelas / Level Belajar</label>
+              <select id="input-player-class" class="w-full bg-slate-950 text-white font-bold px-3 py-2 rounded-xl border border-white/20 focus:outline-none">
+                <option value="Kelas 1 SD">Kelas 1 SD</option>
+                <option value="Kelas 2 SD">Kelas 2 SD</option>
+                <option value="Kelas 3 SD">Kelas 3 SD</option>
+                <option value="Kelas 4 SD">Kelas 4 SD</option>
+                <option value="Kelas 5 SD">Kelas 5 SD</option>
+                <option value="Kelas 6 SD">Kelas 6 SD</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Warna Kulit Karakter</label>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="setSkinColor('#fcd5b5')" class="w-8 h-8 rounded-full border-2 border-white" style="background:#fcd5b5"></button>
+              <button type="button" onclick="setSkinColor('#f1c27d')" class="w-8 h-8 rounded-full border-2 border-white" style="background:#f1c27d"></button>
+              <button type="button" onclick="setSkinColor('#e0ac69')" class="w-8 h-8 rounded-full border-2 border-white" style="background:#e0ac69"></button>
+              <button type="button" onclick="setSkinColor('#8d5524')" class="w-8 h-8 rounded-full border-2 border-white" style="background:#8d5524"></button>
+              <button type="button" onclick="setSkinColor('#ffe4e1')" class="w-8 h-8 rounded-full border-2 border-white" style="background:#ffe4e1"></button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-yellow-300 uppercase mb-1.5">Pilih Karakter (Klik untuk Langsung Melihat Fisiknya):</label>
+            <div id="character-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button onclick="saveProfileAndClose()" class="rbx-btn rbx-btn-green px-5 py-2 text-sm">💾 Simpan Karakter &amp; Masuk</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: GEAR, WEAPONS, MINING TOOLS & 50 PETS SHOP -->
+  <div id="gear-shop-modal" class="hidden fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="rbx-panel max-w-5xl w-full p-5 border-purple-400 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <h2 class="text-xl font-extrabold text-purple-300">⚔️ Toko Equipment (300+ Item) &amp; 50 Variasi Pet</h2>
+        <button onclick="closeGearShopModal()" class="rbx-btn rbx-btn-red px-3 py-1 text-sm">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mt-4">
+        <!-- Left: Live Preview -->
+        <div class="md:col-span-4 bg-slate-950/85 border border-white/15 rounded-2xl p-3 flex flex-col items-center">
+          <div class="text-xs font-extrabold text-purple-300 mb-2">Preview Langsung Karakter &amp; Pet</div>
+          <div id="gear-preview-canvas" class="w-full h-64 rounded-xl bg-gradient-to-b from-purple-950/60 to-slate-900 border border-white/10 overflow-hidden"></div>
+          <div class="mt-2 w-full flex justify-between items-center text-xs font-extrabold bg-slate-900 px-3 py-2 rounded-xl border border-white/10">
+            <span>🍖 Makanan Pet (1🥇 = 10🍖)</span>
+            <button onclick="buyPetFood()" class="rbx-btn rbx-btn-yellow px-2.5 py-1 text-[11px]">Beli 10 🍖</button>
+          </div>
+        </div>
+
+        <!-- Right: Category Tabs & Catalog -->
+        <div class="md:col-span-8 space-y-3">
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="renderGearCatalog('all')" class="rbx-btn rbx-btn-slate px-2.5 py-1 text-xs">Semua</button>
+            <button onclick="renderGearCatalog('weapon')" class="rbx-btn rbx-btn-red px-2.5 py-1 text-xs">⚔️ Senjata &amp; Pistol</button>
+            <button onclick="renderGearCatalog('pickaxe')" class="rbx-btn rbx-btn-yellow px-2.5 py-1 text-xs">⛏️ Alat Tambang</button>
+            <button onclick="renderGearCatalog('shield')" class="rbx-btn rbx-btn-blue px-2.5 py-1 text-xs">🛡️ Shield</button>
+            <button onclick="renderGearCatalog('shirt')" class="rbx-btn rbx-btn-green px-2.5 py-1 text-xs">👕 Baju</button>
+            <button onclick="renderGearCatalog('pants')" class="rbx-btn rbx-btn-slate px-2.5 py-1 text-xs">👖 Celana</button>
+            <button onclick="renderGearCatalog('shoes')" class="rbx-btn rbx-btn-blue px-2.5 py-1 text-xs">👟 Sepatu</button>
+            <button onclick="renderGearCatalog('hat')" class="rbx-btn rbx-btn-yellow px-2.5 py-1 text-xs">🎩 Topi</button>
+            <button onclick="renderGearCatalog('pet')" class="rbx-btn rbx-btn-purple px-2.5 py-1 text-xs">🐾 50 Pet</button>
+          </div>
+
+          <div id="gear-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-96 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- MODAL 4: SPELLING BEE ARENA (90 WORDS + 30 RANDOM VARIATIONS + VOICE & TYPING) -->
+  <div id="spelling-modal" class="hidden fixed inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="rbx-panel max-w-2xl w-full p-5 border-emerald-400">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <div>
+          <h2 class="text-xl font-extrabold text-emerald-300">🐝 Arena Spelling Bee &amp; Lomba</h2>
+          <div id="spelling-variation-info" class="text-xs text-slate-300 font-bold">Variasi Acak #1 dari 30 • Kata 1/90</div>
+        </div>
+        <button onclick="closeSpellingArena()" class="rbx-btn rbx-btn-red px-3 py-1 text-sm">✕</button>
+      </div>
+
+      <!-- Timer & Stats -->
+      <div class="mt-3 space-y-2">
+        <div class="flex justify-between text-xs font-extrabold">
+          <span>⏱️ Waktu: <span id="spelling-timer-text" class="text-amber-300">10.0s</span></span>
+          <span>🏆 Skor: <span id="spelling-score-text" class="text-emerald-300">0</span> • ✅ <span id="spelling-correct-text">0</span> • ❌ <span id="spelling-wrong-text">0</span></span>
+          <span>🔥 Streak: <span id="spelling-streak-text" class="text-rose-300">0</span></span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-slate-900 overflow-hidden border border-white/10">
+          <div id="learn-timer-bar" class="h-full w-full bg-gradient-to-r from-emerald-400 via-yellow-400 to-rose-500 transition-all duration-100"></div>
+        </div>
+      </div>
+
+      <!-- Wait for SPACE Overlay -->
+      <div id="space-wait-overlay" class="mt-5 bg-slate-900/90 border-2 border-dashed border-emerald-400/60 rounded-2xl p-6 text-center space-y-3">
+        <div class="text-lg font-extrabold text-white">Tekan <kbd class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black">SPASI</kbd> untuk Memulai Kata!</div>
+        <p class="text-xs text-slate-300">Timer 10 detik baru berjalan setelah Anda menekan tombol <b>Spasi</b>.</p>
+        <button onclick="startCurrentWordRound()" class="rbx-btn rbx-btn-green px-5 py-2 text-xs">▶️ Mulai Sekarang (Spasi)</button>
+      </div>
+
+      <!-- Active Word Box -->
+      <div id="word-active-box" class="hidden mt-4 bg-slate-900/90 border border-white/15 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-bold text-slate-400">Kata Target (Blur sampai diklik):</div>
+            <div id="target-word-display" onclick="revealTargetWord()" class="text-2xl font-black tracking-widest text-amber-300 blur-word">WORD</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="revealTargetWord()" class="rbx-btn rbx-btn-slate px-3 py-1.5 text-xs">👁️ Tampilkan</button>
+            <button onclick="speakCurrentWord(false)" class="rbx-btn rbx-btn-blue px-3 py-1.5 text-xs">🔊 Ucapkan</button>
+            <button onclick="speakCurrentWord(true)" class="rbx-btn rbx-btn-purple px-3 py-1.5 text-xs">🐢 Pelan</button>
+          </div>
+        </div>
+
+        <!-- Typing Input -->
+        <form onsubmit="submitTypedSpelling(event)" class="flex gap-2">
+          <input id="spelling-answer-input" type="text" autocomplete="off" placeholder="Ketik ejaan bahasa Inggris lalu tekan Enter..." class="flex-1 bg-slate-950 text-white font-extrabold tracking-wider px-3.5 py-2.5 rounded-xl border border-white/20 focus:outline-none focus:border-emerald-400" />
+          <button type="submit" class="rbx-btn rbx-btn-green px-4 py-2 text-xs">OK (Enter)</button>
+        </form>
+
+        <!-- Voice Answer Mode -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 p-2.5 rounded-xl border border-white/10">
+          <div class="text-xs">
+            <span class="font-bold text-sky-300">🎤 Mode Suara:</span>
+            <span id="voice-transcript-text" class="text-slate-200 font-semibold ml-1">Klik tombol Mic untuk mengeja lewat suara</span>
+          </div>
+          <button type="button" onclick="toggleVoiceSpelling()" id="voice-mic-btn" class="rbx-btn rbx-btn-yellow px-3 py-1 text-xs">🎤 Mulai Bicara</button>
+        </div>
+
+        <div id="spelling-feedback-text" class="text-xs font-extrabold min-h-[1.25rem] text-sky-300"></div>
+      </div>
+
+      <!-- Round Complete Summary Modal -->
+      <div id="round-complete-modal" class="hidden mt-4 bg-gradient-to-br from-emerald-950/90 to-slate-900 border-2 border-emerald-400 rounded-2xl p-5 text-center space-y-3">
+        <div id="round-summary-title" class="text-xl font-black text-amber-300">🎉 Variasi Selesai!</div>
+        <div id="round-summary-stats" class="text-sm font-bold text-white space-y-1"></div>
+        <button onclick="advanceToNextVariation()" class="rbx-btn rbx-btn-green px-6 py-2.5 text-sm">➡️ Lanjut ke Variasi Acak Berikutnya</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: WORLD BUILDER, FARMING, PET BREEDING, VEHICLES & EXCHANGE -->
+  <div id="world-action-modal" class="hidden fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="rbx-panel max-w-4xl w-full p-5 border-amber-400 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <h2 class="text-xl font-extrabold text-amber-300">🏡 Konstruksi, Taman &amp; Kebun, Kandang, Kendaraan &amp; Tukar</h2>
+        <button onclick="closeWorldActionModal()" class="rbx-btn rbx-btn-red px-3 py-1 text-sm">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 text-xs">
+        <!-- Buildings & Fortifications -->
+        <div class="bg-slate-950/80 border border-white/15 rounded-2xl p-3.5 space-y-2">
+          <div class="font-extrabold text-sm text-sky-300">🏗️ Bangunan &amp; Pertahanan 3D</div>
+          <div id="building-options-list" class="space-y-1.5 max-h-52 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Garden, Farm & Breeding -->
+        <div class="bg-slate-950/80 border border-white/15 rounded-2xl p-3.5 space-y-2">
+          <div class="font-extrabold text-sm text-emerald-300">🌸 Taman Bunga, Kebun &amp; Kandang Ternak</div>
+          <div class="flex items-center gap-2">
+            <label class="font-bold text-slate-300">Durasi Tumbuh/Panen (detik):</label>
+            <input id="crop-duration-input" type="number" min="10" max="300" value="30" class="w-20 bg-slate-900 text-white font-bold px-2 py-1 rounded-lg border border-white/20" />
+            <button onclick="waterAllGardenPlots()" class="rbx-btn rbx-btn-blue px-2.5 py-1">💧 Siram Semua</button>
+          </div>
+          <div id="garden-farm-list" class="space-y-1.5 max-h-44 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Vehicles -->
+        <div class="bg-slate-950/80 border border-white/15 rounded-2xl p-3.5 space-y-2">
+          <div class="font-extrabold text-sm text-yellow-300">🚗 Garasi Kendaraan 3D</div>
+          <div id="vehicle-garage-list" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+
+        <!-- Exchange Counter -->
+        <div class="bg-slate-950/80 border border-white/15 rounded-2xl p-3.5 space-y-2">
+          <div class="font-extrabold text-sm text-purple-300">🔄 Penukaran Batu, Emas &amp; Diamond</div>
+          <p class="text-slate-300">1000 🪨 Batu = 10 🥇 Emas • 5000 🪨 Batu = 1 💎 Diamond</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="exchangeStonesForGold()" class="rbx-btn rbx-btn-yellow px-3 py-1.5">1000 🪨 → 10 🥇</button>
+            <button onclick="exchangeStonesForDiamond()" class="rbx-btn rbx-btn-purple px-3 py-1.5">5000 🪨 → 1 💎</button>
+            <button onclick="buyPetFood()" class="rbx-btn rbx-btn-green px-3 py-1.5">1 🥇 → 10 🍖 Pakan</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. AUDIO SYNTHESIZER & SPEECH UTILITIES
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.14, type = 'sine', vol = 0.12) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(vol, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    function sfxClick() { playTone(560, 0.07, 'triangle', 0.1); }
+    function sfxJump() { playTone(320, 0.14, 'sine', 0.12); setTimeout(() => playTone(520, 0.1, 'sine', 0.1), 50); }
+    function sfxHit() { playTone(180, 0.11, 'sawtooth', 0.12); }
+    function sfxShoot() { playTone(740, 0.08, 'square', 0.09); setTimeout(() => playTone(260, 0.09, 'sawtooth', 0.09), 30); }
+    function sfxCorrect() { playTone(587.33, 0.12, 'triangle', 0.14); setTimeout(() => playTone(880, 0.2, 'triangle', 0.14), 110); }
+    function sfxWrong() { playTone(220, 0.18, 'sawtooth', 0.13); setTimeout(() => playTone(165, 0.24, 'sawtooth', 0.13), 150); }
+    function sfxExplosion(scale = 1) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const len = Math.floor(ctx.sampleRate * Math.min(1.1, 0.35 * scale));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
+      }
+      const src = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+      const gain = ctx.createGain();
+      gain.gain.value = Math.min(0.45, 0.22 * scale);
+      src.buffer = buf;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+    }
+
+    function speakEnglishWord(word, slow = false) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(word);
+      utter.lang = 'en-US';
+      utter.rate = slow ? 0.6 : 0.95;
+      const voices = window.speechSynthesis.getVoices();
+      const usVoices = voices.filter(v => (v.lang || '').toLowerCase().includes('en'));
+      if (usVoices.length > 0) {
+        if (state.voiceGender === 'female') {
+          utter.voice = usVoices.find(v => /female|samantha|victoria|zira|google us english/i.test(v.name)) || usVoices[0];
+        } else {
+          utter.voice = usVoices.find(v => /male|daniel|alex|david|mark/i.test(v.name)) || usVoices[usVoices.length - 1];
+        }
+      }
+      window.speechSynthesis.speak(utter);
+    }
+
+    // =========================================================================
+    // 2. DATA: 90 SPELLING BEE WORDS, CHARACTERS, 300+ GEAR & 50 PETS
+    // =========================================================================
+    const INITIAL_90_WORDS = [
+      'ABOUT','BURN','FRIGHTENED','MILK','SAME','SWAN','ANOTHER','CHAIN','FROM','MORNING','SEND','SWEET','BEDROOM','CHURCH','FROST',
+      'MOSS','SHALLOW','THAT','BELT','CLAP','GAME','MOTH','SHELTER','THINK','BLADE','CLIMB','GOLD','MOWER','SHINING','THUNDER',
+      'BLEED','COOK','GRANDFATHER','NEEDLE','SKATE','TODAY','BLESS','CRANE','HAND','NUTS','SONG','STRANGER','BLUNT','CREAM','HOLD',
+      'OPEN','SPADE','UNDERSTAND','BOOK','DARKNESS','HOPING','PAINT','SPELLING','UNLESS','BRAVE','DEPART','INFANT','PRINCESS','SPORT','VAIN',
+      'BRICK','DRILL','JUMP','PUDDING','SPRING','WADE','BRIGHTEST','EAST','KING','QUICKLY','STAND','WALL','BRING','EVERYONE','LACE',
+      'RAKE','STRAP','WIRE','BROOM','FETCH','LAME','READ','SUCK','WISH','BUNCH','FOG','MALL','RUBBISH','SUDDEN','WORRIED'
+    ];
+
+    const DEFAULT_CHARACTERS = [
+      { id: 'elsa', name: 'Ratu Es Elsa', role: 'Putri Es', shirt: '#38bdf8', pants: '#e0f2fe', hair: '#f8fafc', hat: 'crown' },
+      { id: 'snowwhite', name: 'Snow White', role: 'Putri Apel', shirt: '#1d4ed8', pants: '#facc15', hair: '#0f172a', hat: 'bow' },
+      { id: 'tinkerbell', name: 'Tinker Bell', role: 'Peri Cahaya', shirt: '#22c55e', pants: '#86efac', hair: '#fde047', hat: 'none' },
+      { id: 'prince_leo', name: 'Pangeran Leo', role: 'Ksatria Muda', shirt: '#ef4444', pants: '#1e293b', hair: '#78350f', hat: 'cap' },
+      { id: 'astro_kai', name: 'Kapten Kai', role: 'Penjelajah', shirt: '#f97316', pants: '#334155', hair: '#111827', hat: 'visor' },
+      { id: 'sage_aria', name: 'Penyihir Aria', role: 'Pelajar Cerdas', shirt: '#a855f7', pants: '#312e81', hair: '#9333ea', hat: 'wizard' }
+    ];
+
+    const PET_SPECIES = [
+      'Golden Pup','Frost Fox','Star Owl','Lava Cub','Cloud Bunny','Aqua Turtle','Crystal Deer','Shadow Cat','Sun Panda','Moss Frog',
+      'Thunder Wolf','Honey Bear','Prism Koala','Ember Dragon','Breeze Falcon','Coral Crab','Moon Seal','Nova Hedgehog','Jade Gecko','Amber Badger',
+      'Skye Dolphin','Gale Squirrel','Flint Armadillo','Meadow Lamb','Frostbite Lynx','Solar Griffin','Bramble Boar','Pearl Jelly','Comet Ferret','Pine Raccoon',
+      'Canyon Coyote','Tide Otter','Spore Toad','Rune Phoenix','Marble Stork','Cinder Salamander','Zephyr Swan','Beryl Chameleon','Quartz Mole','Drift Penguin',
+      'Sprout Beaver','Opal Peacock','Dusk Bat','Cobalt Whale','Crimson Mantis','Ivory Alpaca','Brine Pelican','Solstice Tiger','Velvet Chinchilla','Cosmic Hydra'
+    ];
+
+    function generateCatalog() {
+      const items = [];
+      const tiers = [
+        { tier: 'Basic', priceDiamond: 1, color: '#94a3b8', power: 12 },
+        { tier: 'Medium', priceDiamond: 5, color: '#38bdf8', power: 28 },
+        { tier: 'Expert', priceDiamond: 15, color: '#facc15', power: 55 },
+        { tier: 'Rare', priceDiamond: 50, color: '#c084fc', power: 120 }
+      ];
+
+      const categories = [
+        { type: 'weapon', prefix: 'Pedang / Pistol' },
+        { type: 'pickaxe', prefix: 'Alat Tambang' },
+        { type: 'shield', prefix: 'Perisai' },
+        { type: 'shirt', prefix: 'Baju Zirah' },
+        { type: 'pants', prefix: 'Celana Tempur' },
+        { type: 'shoes', prefix: 'Sepatu Lari' },
+        { type: 'hat', prefix: 'Mahkota / Topi' }
+      ];
+
+      let idCounter = 1;
+      for (const cat of categories) {
+        for (const t of tiers) {
+          for (let v = 1; v <= 12; v++) {
+            items.push({
+              id: `item_${idCounter++}`,
+              name: `${cat.prefix} ${t.tier} #${v}`,
+              type: cat.type,
+              tier: t.tier,
+              priceDiamond: t.priceDiamond,
+              color: t.color,
+              power: t.power + v * 2
+            });
+          }
+        }
+      }
+
+      // Add 50 distinct pets
+      PET_SPECIES.forEach((petName, idx) => {
+        const tierObj = idx >= 42 ? tiers[3] : idx >= 28 ? tiers[2] : idx >= 14 ? tiers[1] : tiers[0];
+        const hueColor = new THREE.Color().setHSL((idx * 0.07) % 1, 0.8, 0.58);
+        items.push({
+          id: `pet_${idx + 1}`,
+          name: `${petName} (${tierObj.tier})`,
+          type: 'pet',
+          tier: tierObj.tier,
+          priceDiamond: tierObj.priceDiamond,
+          color: '#' + hueColor.getHexString(),
+          power: tierObj.power + (idx % 10) * 3,
+          species: petName
+        });
+      });
+
+      return items;
+    }
+
+    const BUILD_BLUEPRINTS = [
+      { id: 'hut', name: '🏚️ Gubuk Kayu', wood: 25, stone: 10, color: 0x92400e, h: 3.2, w: 4.5 },
+      { id: 'semi', name: '🏠 Rumah Semi Permanen', wood: 40, stone: 45, color: 0xd97706, h: 4.5, w: 6.0 },
+      { id: 'luxury_1', name: '🏡 Rumah Mewah Lv.1', wood: 60, stone: 100, color: 0xf8fafc, h: 5.5, w: 7.5 },
+      { id: 'luxury_5', name: '🏘️ Rumah Mewah Lv.5', wood: 100, stone: 250, color: 0xe2e8f0, h: 7.5, w: 9.5 },
+      { id: 'luxury_10', name: '🏰 Villa Mewah Lv.10', wood: 160, stone: 500, color: 0xfef08a, h: 10.0, w: 12.0 },
+      { id: 'castle', name: '🏯 Kastil Kerajaan', wood: 220, stone: 750, color: 0xcbd5e1, h: 13.0, w: 14.0 },
+      { id: 'fortress', name: '🛡️ Benteng Pertahanan', wood: 80, stone: 180, color: 0x64748b, h: 4.8, w: 8.0 },
+      { id: 'arrow_tower', name: '🏹 Menara Jaga Panah', wood: 70, stone: 120, color: 0x78350f, h: 8.5, w: 3.6 },
+      { id: 'fence', name: '🚧 Pagar Halaman', wood: 20, stone: 15, color: 0xb45309, h: 1.6, w: 6.5 }
+    ];
+
+    const GARDEN_FARM_ITEMS = [
+      { id: 'rose', name: '🌹 Bunga Mawar', kind: 'flower', costGold: 1, yieldCount: 2, color: 0xf43f5e },
+      { id: 'tulip', name: '🌷 Bunga Tulip', kind: 'flower', costGold: 1, yieldCount: 2, color: 0xf97316 },
+      { id: 'carrot', name: '🥕 Kebun Wortel', kind: 'crop', costGold: 1, yieldCount: 4, color: 0xfb923c },
+      { id: 'apple_tree', name: '🍎 Pohon Apel', kind: 'crop', costGold: 2, yieldCount: 5, color: 0xef4444 },
+      { id: 'chicken', name: '🐔 Ayam (Telur & Tetas 60s)', kind: 'chicken', costGold: 2, yieldCount: 1, color: 0xffffff },
+      { id: 'cow', name: '🐄 Sapi Ternak (Anak 180s)', kind: 'livestock', costGold: 4, yieldCount: 1, color: 0xf8fafc },
+      { id: 'wild_beast', name: '🦁 Hewan Buas Kandang', kind: 'livestock', costGold: 6, yieldCount: 1, color: 0xd97706 }
+    ];
+
+    const VEHICLE_LIST = [
+      { id: 'cart', name: '🛒 Gerobak', speed: 11, color: 0xa16207 },
+      { id: 'bike', name: '🚲 Sepeda', speed: 16, color: 0x38bdf8 },
+      { id: 'moto', name: '🏍️ Motor', speed: 24, color: 0xef4444 },
+      { id: 'car', name: '🏎️ Mobil', speed: 30, color: 0xfacc15 },
+      { id: 'train', name: '🚂 Kereta', speed: 28, color: 0x1e293b },
+      { id: 'plane', name: '✈️ Pesawat', speed: 38, color: 0xf8fafc }
+    ];
+
+    // Four day/night phases for sky, lighting, fog, and night zombie spawns
+    const TIME_PHASES = [
+      { label: '🌅 Pagi', sky: 0x7dd3fc, fog: 0xbae6fd, sunColor: 0xfffbeb, sunIntensity: 1.15, ambIntensity: 0.78 },
+      { label: '☀️ Siang', sky: 0x38bdf8, fog: 0x7dd3fc, sunColor: 0xffffff, sunIntensity: 1.35, ambIntensity: 0.85 },
+      { label: '🌇 Sore', sky: 0xfb923c, fog: 0xfdba74, sunColor: 0xffedd5, sunIntensity: 0.95, ambIntensity: 0.65 },
+      { label: '🌙 Malam', sky: 0x0f172a, fog: 0x1e1b4b, sunColor: 0x818cf8, sunIntensity: 0.45, ambIntensity: 0.42 }
+    ];
+
+    // Adds eyes, nose, and mouth onto character, pet, or creature head meshes
+    function addFacialFeatures(headMesh, isCreature = false) {
+      const eyeMat = new THREE.MeshBasicMaterial({ color: isCreature ? 0xef4444 : 0x0f172a });
+      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const noseMat = new THREE.MeshBasicMaterial({ color: 0xe11d48 });
+      const mouthMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
+
+      const zFront = isCreature ? 0.37 : 0.45;
+      const yEye = isCreature ? 0.08 : 0.06;
+      const xEye = isCreature ? 0.16 : 0.18;
+
+      if (!isCreature) {
+        const scleraL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.03), whiteMat);
+        scleraL.position.set(-xEye, yEye, zFront);
+        const scleraR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.03), whiteMat);
+        scleraR.position.set(xEye, yEye, zFront);
+        headMesh.add(scleraL, scleraR);
+      }
+
+      const pupilL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.04), eyeMat);
+      pupilL.position.set(-xEye, yEye, zFront + 0.01);
+      const pupilR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.04), eyeMat);
+      pupilR.position.set(xEye, yEye, zFront + 0.01);
+
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.08), noseMat);
+      nose.position.set(0, -0.05, zFront + 0.02);
+
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.03), mouthMat);
+      mouth.position.set(0, -0.21, zFront + 0.01);
+
+      headMesh.add(pupilL, pupilR, nose, mouth);
+    }
+
+    // =========================================================================
+    // 3. GAME STATE & 30 RANDOM VARIATIONS OF 90 WORDS
+    // =========================================================================
+    const catalog = generateCatalog();
+
+    const state = {
+      playerName: 'Explorer',
+      playerClass: 'Kelas 3 SD',
+      characterId: 'elsa',
+      skinColor: '#fcd5b5',
+      voiceGender: 'female',
+      islandBiome: 'tropical',
+      timePhaseIndex: 0, // 0: Pagi, 1: Siang, 2: Sore, 3: Malam
+      tokens: 25,
+      gold: 15,
+      diamonds: 5,
+      stones: 120,
+      wood: 80,
+      meat: 5,
+      petFood: 15,
+      petHungerSeconds: 180,
+      hp: 100,
+      isAdminMode: false,
+      words: [...INITIAL_90_WORDS],
+      variations: [],
+      variationIndex: 0,
+      wordIndexInVariation: 0,
+      roundScore: 0,
+      roundCorrect: 0,
+      roundWrong: 0,
+      streak: 0,
+      unlockedItems: ['item_1', 'pet_1'],
+      equipped: {
+        weapon: 'item_1',
+        pickaxe: null,
+        shield: null,
+        shirt: null,
+        pants: null,
+        shoes: null,
+        hat: null,
+        pet: 'pet_1'
+      },
+      activeVehicle: null,
+      chatHistory: [
+        { sender: 'Bee-Bot', text: 'Selamat datang di Spelling Bee Kingdom 3D! Tekan WASD untuk jalan, Spasi untuk lompat, Klik Kanan untuk putar kamera 3D.' }
+      ]
+    };
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function build30RandomVariations() {
+      const basePool = state.words.length > 0 ? state.words : [...INITIAL_90_WORDS];
+      const list = [];
+      for (let v = 0; v < 30; v++) {
+        const seq = [];
+        while (seq.length < 90) {
+          const chunk = shuffleArray(basePool);
+          for (const w of chunk) {
+            if (seq.length < 90) seq.push(w);
+          }
+        }
+        list.push(seq);
+      }
+      state.variations = list;
+      state.variationIndex = 0;
+      state.wordIndexInVariation = 0;
+    }
+
+    function saveState() {
+      try {
+        const toSave = {
+          playerName: state.playerName,
+          playerClass: state.playerClass,
+          characterId: state.characterId,
+          skinColor: state.skinColor,
+          voiceGender: state.voiceGender,
+          islandBiome: state.islandBiome,
+          timePhaseIndex: state.timePhaseIndex,
+          tokens: state.tokens,
+          gold: state.gold,
+          diamonds: state.diamonds,
+          stones: state.stones,
+          wood: state.wood,
+          meat: state.meat,
+          petFood: state.petFood,
+          petHungerSeconds: state.petHungerSeconds,
+          hp: state.hp,
+          isAdminMode: state.isAdminMode,
+          words: state.words,
+          unlockedItems: state.unlockedItems,
+          equipped: state.equipped,
+          activeVehicle: state.activeVehicle
+        };
+        localStorage.setItem('sbk3d_state_v1', JSON.stringify(toSave));
+      } catch (_) {}
+      updateHUD();
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('sbk3d_state_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          Object.assign(state, parsed);
+        }
+      } catch (_) {}
+      state.isAdminMode = false; // Public release: admin privileges are always disabled.
+      if (!Array.isArray(state.words) || state.words.length === 0) {
+        state.words = [...INITIAL_90_WORDS];
+      }
+      build30RandomVariations();
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D OPEN WORLD, CHARACTER, PET, VEHICLES & PREVIEW CANVASES
+    // =========================================================================
+    let scene, camera, renderer;
+    let sunLight, ambientLight;
+    let groundMesh, waterMesh, waterfallMesh;
+    let playerGroup, petGroup, vehicleMeshGroup, rareAuraRing;
+    let rockNodes = [];
+    let enemyNodes = [];
+    let builtStructures = [];
+    let gardenPlots = [];
+    let projectiles = [];
+    let targetRingMesh;
+
+    const keysDown = {};
+    let isRightDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let cameraYaw = 0;
+    let cameraPitch = 0.42;
+    let cameraDistance = 16;
+    let playerPos = new THREE.Vector3(0, 0, 12);
+    let playerVelY = 0;
+    let isGrounded = true;
+    let moveTargetPos = null;
+    let clickActionMode = 'auto'; // 'auto' | 'hit_mine' | 'shoot' | 'move'
+
+    function cycleClickMode() {
+      sfxClick();
+      const order = ['auto', 'hit_mine', 'shoot', 'move'];
+      const labels = {
+        auto: '🖱️ Mode Klik: Auto (Hit/Nambang/Tembak)',
+        hit_mine: '⛏️ Mode Klik: Hit & Nambang',
+        shoot: '🔫 Mode Klik: Tembak',
+        move: '📍 Mode Klik: Jalan ke Titik'
+      };
+      const next = order[(order.indexOf(clickActionMode) + 1) % order.length];
+      clickActionMode = next;
+      const btn = document.getElementById('click-mode-btn');
+      if (btn) btn.textContent = labels[next];
+      showToast(labels[next]);
+    }
+
+    function buildCharacterModel(charObj, equipMap, isAdmin) {
+      const grp = new THREE.Group();
+      const skinColor = new THREE.Color(state.skinColor || '#fcd5b5');
+      const shirtItem = catalog.find(i => i.id === equipMap.shirt);
+      const pantsItem = catalog.find(i => i.id === equipMap.pants);
+      const shoesItem = catalog.find(i => i.id === equipMap.shoes);
+      const hatItem = catalog.find(i => i.id === equipMap.hat);
+      const weaponItem = catalog.find(i => i.id === equipMap.weapon);
+      const shieldItem = catalog.find(i => i.id === equipMap.shield);
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.6 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: isAdmin ? 0xa855f7 : (shirtItem ? shirtItem.color : charObj.shirt) });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: isAdmin ? 0x1e1b4b : (pantsItem ? pantsItem.color : charObj.pants) });
+      const shoesMat = new THREE.MeshStandardMaterial({ color: isAdmin ? 0xfacc15 : (shoesItem ? shoesItem.color : 0x334155) });
+      const hairMat = new THREE.MeshStandardMaterial({ color: isAdmin ? 0xfef08a : charObj.hair });
+
+      // Torso
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.1, 0.52), shirtMat);
+      torso.position.y = 1.45;
+      torso.castShadow = true;
+      grp.add(torso);
+
+      // Head
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.88), skinMat);
+      head.position.y = 2.45;
+      head.castShadow = true;
+      addFacialFeatures(head, false);
+
+      // Hair
+      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.34, 0.94), hairMat);
+      hair.position.y = 0.38;
+      head.add(hair);
+
+      // Hat / Crown
+      const hatColor = isAdmin ? 0xfacc15 : (hatItem ? hatItem.color : null);
+      if (hatColor || charObj.hat === 'crown' || isAdmin) {
+        const crown = new THREE.Mesh(
+          new THREE.ConeGeometry(0.45, 0.45, 6),
+          new THREE.MeshStandardMaterial({ color: hatColor || 0xfacc15, emissive: isAdmin ? 0x7e22ce : 0x000000, emissiveIntensity: 0.4 })
+        );
+        crown.position.y = 0.72;
+        head.add(crown);
+      }
+      grp.add(head);
+
+      // Legs & Shoes
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.72, 0.42), pantsMat);
+      legL.position.set(-0.24, 0.54, 0);
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.72, 0.42), pantsMat);
+      legR.position.set(0.24, 0.54, 0);
+      const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.56), shoesMat);
+      shoeL.position.set(-0.24, 0.11, 0.06);
+      const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.56), shoesMat);
+      shoeR.position.set(0.24, 0.11, 0.06);
+      grp.add(legL, legR, shoeL, shoeR);
+
+      // Arms
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.36), shirtMat);
+      armL.position.set(-0.68, 1.5, 0);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.36), shirtMat);
+      armR.position.set(0.68, 1.5, 0);
+      grp.add(armL, armR);
+
+      // Weapon on Right Arm
+      if (weaponItem || isAdmin) {
+        const wColor = isAdmin ? 0xf43f5e : weaponItem.color;
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.18, 1.45),
+          new THREE.MeshStandardMaterial({ color: wColor, emissive: wColor, emissiveIntensity: 0.25 })
+        );
+        blade.position.set(0.72, 1.55, 0.75);
+        grp.add(blade);
+      }
+
+      // Shield on Left Arm
+      if (shieldItem || isAdmin) {
+        const sColor = isAdmin ? 0x38bdf8 : shieldItem.color;
+        const shield = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.55, 0.12, 12),
+          new THREE.MeshStandardMaterial({ color: sColor, metalness: 0.4, roughness: 0.3 })
+        );
+        shield.rotation.x = Math.PI / 2;
+        shield.position.set(-0.92, 1.5, 0.2);
+        grp.add(shield);
+      }
+
+      // Rare Aura Ring
+      const hasRare = isAdmin || Object.values(equipMap).some(id => {
+        const found = catalog.find(c => c.id === id);
+        return found && found.tier === 'Rare';
+      });
+      if (hasRare) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.15, 0.06, 10, 32),
+          new THREE.MeshBasicMaterial({ color: 0xd8b4fe })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.18;
+        grp.add(ring);
+        grp.userData.auraRing = ring;
+      }
+
+      return grp;
+    }
+
+    function buildPetModel(petItem) {
+      const grp = new THREE.Group();
+      const color = petItem ? petItem.color : '#facc15';
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.45 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.65, 0.85), mat);
+      body.position.y = 0.55;
+      body.castShadow = true;
+      grp.add(body);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.68, 0.72), mat);
+      head.position.set(0, 1.05, 0.32);
+      head.castShadow = true;
+      addFacialFeatures(head, true);
+      grp.add(head);
+
+      const earL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.18), mat);
+      earL.position.set(-0.22, 1.48, 0.32);
+      const earR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.18), mat);
+      earR.position.set(0.22, 1.48, 0.32);
+      grp.add(earL, earR);
+
+      return grp;
+    }
+
+    function buildVehicleModel(veh) {
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: veh.color, roughness: 0.35, metalness: 0.25 });
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 3.8), mat);
+      chassis.position.y = 0.85;
+      grp.add(chassis);
+
+      if (veh.id === 'plane') {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.18, 1.4), mat);
+        wing.position.set(0, 1.15, 0.2);
+        grp.add(wing);
+      }
+
+      const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.35, 14);
+      wheelGeo.rotateZ(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+      const offsets = [[-1.15, 0.45, 1.2], [1.15, 0.45, 1.2], [-1.15, 0.45, -1.2], [1.15, 0.45, -1.2]];
+      offsets.forEach(([x, y, z]) => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(x, y, z);
+        grp.add(w);
+      });
+
+      return grp;
+    }
+
+    function rebuildPlayerAndPet3D() {
+      if (!scene) return;
+      const charObj = DEFAULT_CHARACTERS.find(c => c.id === state.characterId) || DEFAULT_CHARACTERS[0];
+
+      if (playerGroup) scene.remove(playerGroup);
+      playerGroup = buildCharacterModel(charObj, state.equipped, state.isAdminMode);
+      playerGroup.position.copy(playerPos);
+      scene.add(playerGroup);
+      rareAuraRing = playerGroup.userData.auraRing || null;
+
+      if (petGroup) scene.remove(petGroup);
+      const petItem = catalog.find(i => i.id === state.equipped.pet) || catalog.find(i => i.type === 'pet');
+      petGroup = buildPetModel(petItem);
+      petGroup.position.set(playerPos.x - 1.8, 0, playerPos.z - 1.2);
+      scene.add(petGroup);
+
+      if (vehicleMeshGroup) {
+        scene.remove(vehicleMeshGroup);
+        vehicleMeshGroup = null;
+      }
+      if (state.activeVehicle) {
+        const veh = VEHICLE_LIST.find(v => v.id === state.activeVehicle);
+        if (veh) {
+          vehicleMeshGroup = buildVehicleModel(veh);
+          vehicleMeshGroup.position.copy(playerPos);
+          scene.add(vehicleMeshGroup);
+        }
+      }
+
+      document.getElementById('admin-super-bar').classList.toggle('hidden', !state.isAdminMode);
+      refreshPreviewCanvases();
+    }
+
+    // Mini 3D Preview Canvases inside Profile & Gear Modals
+    let previewScenes = {};
+    function setupPreviewCanvas(containerId, key) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+      const w = container.clientWidth || 260;
+      const h = container.clientHeight || 250;
+      const pScene = new THREE.Scene();
+      const pCam = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+      pCam.position.set(0, 2.3, 5.4);
+      pCam.lookAt(0, 1.5, 0);
+
+      const pRen = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      pRen.setSize(w, h);
+      container.appendChild(pRen.domElement);
+
+      pScene.add(new THREE.AmbientLight(0xffffff, 0.9));
+      const dLight = new THREE.DirectionalLight(0xffffff, 1.1);
+      dLight.position.set(3, 6, 4);
+      pScene.add(dLight);
+
+      const charObj = DEFAULT_CHARACTERS.find(c => c.id === state.characterId) || DEFAULT_CHARACTERS[0];
+      const charMesh = buildCharacterModel(charObj, state.equipped, state.isAdminMode);
+      pScene.add(charMesh);
+
+      const petItem = catalog.find(i => i.id === state.equipped.pet) || catalog.find(i => i.type === 'pet');
+      const petMesh = buildPetModel(petItem);
+      petMesh.scale.setScalar(0.85);
+      petMesh.position.set(1.35, 0, 0.5);
+      pScene.add(petMesh);
+
+      previewScenes[key] = { pScene, pCam, pRen, charMesh, petMesh };
+      pRen.render(pScene, pCam);
+    }
+
+    function refreshPreviewCanvases() {
+      if (!document.getElementById('profile-modal').classList.contains('hidden')) {
+        setupPreviewCanvas('profile-preview-canvas', 'profile');
+        const eqNames = Object.entries(state.equipped)
+          .map(([k, v]) => {
+            const it = catalog.find(c => c.id === v);
+            return it ? `${k}: ${it.name}` : null;
+          })
+          .filter(Boolean);
+        document.getElementById('profile-equipped-summary').textContent =
+          eqNames.length > 0 ? eqNames.join(' • ') : 'Belum ada perlengkapan tambahan terpasang';
+      }
+      if (!document.getElementById('gear-shop-modal').classList.contains('hidden')) {
+        setupPreviewCanvas('gear-preview-canvas', 'gear');
+      }
+    }
+
+    function populateWorldEnvironment() {
+      // Clear existing environment objects
+      rockNodes.forEach(r => scene.remove(r.mesh));
+      rockNodes = [];
+      enemyNodes.forEach(e => scene.remove(e.mesh));
+      enemyNodes = [];
+      builtStructures.forEach(b => scene.remove(b));
+      builtStructures = [];
+      gardenPlots.forEach(g => scene.remove(g.mesh));
+      gardenPlots = [];
+
+      const biomeColors = {
+        tropical: { ground: 0x22c55e, hill: 0x16a34a, tree: 0x15803d },
+        highland: { ground: 0x4d7c0f, hill: 0x64748b, tree: 0x14532d },
+        mystic: { ground: 0x10b981, hill: 0x6d28d9, tree: 0x047857 }
+      };
+      const pal = biomeColors[state.islandBiome] || biomeColors.tropical;
+
+      if (!groundMesh) {
+        const groundGeo = new THREE.PlaneGeometry(240, 240, 48, 48);
+        groundGeo.rotateX(-Math.PI / 2);
+        const groundMat = new THREE.MeshStandardMaterial({ color: pal.ground, roughness: 0.85 });
+        groundMesh = new THREE.Mesh(groundGeo, groundMat);
+        groundMesh.receiveShadow = true;
+        scene.add(groundMesh);
+      } else {
+        groundMesh.material.color.setHex(pal.ground);
+      }
+
+      // River & Waterfall
+      if (!waterMesh) {
+        waterMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(10, 240),
+          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2, metalness: 0.3 })
+        );
+        waterMesh.rotation.x = -Math.PI / 2;
+        waterMesh.position.set(22, 0.06, 0);
+        scene.add(waterMesh);
+      }
+
+      if (!waterfallMesh) {
+        waterfallMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(10, 18, 1.5),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35 })
+        );
+        waterfallMesh.position.set(22, 9, -65);
+        scene.add(waterfallMesh);
+      }
+
+      // Mountains & Forest Trees
+      for (let i = 0; i < 24; i++) {
+        const angle = (i / 24) * Math.PI * 2;
+        const radius = 52 + (i % 4) * 14;
+        const mx = Math.cos(angle) * radius;
+        const mz = Math.sin(angle) * radius;
+        const hill = new THREE.Mesh(
+          new THREE.ConeGeometry(8 + (i % 5) * 2.2, 12 + (i % 6) * 3.5, 9),
+          new THREE.MeshStandardMaterial({ color: pal.hill, roughness: 0.9 })
+        );
+        hill.position.set(mx, 5, mz);
+        scene.add(hill);
+      }
+
+      for (let i = 0; i < 45; i++) {
+        const tx = ((i * 29) % 140) - 70;
+        const tz = ((i * 47) % 140) - 70;
+        if (Math.abs(tx - 22) < 8) continue;
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.35, 0.5, 2.4, 7),
+          new THREE.MeshStandardMaterial({ color: 0x78350f })
+        );
+        trunk.position.y = 1.2;
+        const crown = new THREE.Mesh(
+          new THREE.ConeGeometry(2.1, 4.4, 8),
+          new THREE.MeshStandardMaterial({ color: pal.tree })
+        );
+        crown.position.y = 4.2;
+        tree.add(trunk, crown);
+        tree.position.set(tx, 0, tz);
+        scene.add(tree);
+      }
+
+      // Mineable Rock Mounds (respawn in 60s when depleted)
+      for (let r = 0; r < 14; r++) {
+        spawnRockMound(-35 + (r % 5) * 6, -35 + Math.floor(r / 5) * 7);
+      }
+
+      // Forest Level 1-5 Monsters & Hunting Animals
+      for (let m = 0; m < 10; m++) {
+        const lv = (m % 5) + 1;
+        spawnMonsterOrAnimal(false, lv, -18 + m * 5, -22 - (m % 3) * 8);
+      }
+      for (let a = 0; a < 8; a++) {
+        spawnMonsterOrAnimal(true, 1, -28 + a * 4, 18 + (a % 2) * 6);
+      }
+    }
+
+    function spawnRockMound(x, z) {
+      const mesh = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.9, 1),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 })
+      );
+      mesh.position.set(x, 1.3, z);
+      mesh.castShadow = true;
+      scene.add(mesh);
+      rockNodes.push({ mesh, x, z, hp: 3, depleted: false, respawnAt: 0 });
+    }
+
+    function spawnMonsterOrAnimal(isAnimal, level, x, z) {
+      const grp = new THREE.Group();
+      const bodyColor = isAnimal ? 0xf59e0b : (level >= 4 ? 0x991b1b : 0x4d7c0f);
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 1.2, 1.8),
+        new THREE.MeshStandardMaterial({ color: bodyColor })
+      );
+      body.position.y = 0.9;
+      grp.add(body);
+
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 0.9, 1.0),
+        new THREE.MeshStandardMaterial({ color: bodyColor })
+      );
+      head.position.set(0, 1.55, 0.95);
+      addFacialFeatures(head, true);
+      grp.add(head);
+
+      grp.position.set(x, 0, z);
+      scene.add(grp);
+      enemyNodes.push({
+        mesh: grp,
+        isAnimal,
+        isZombie: false,
+        level,
+        hp: isAnimal ? 30 : level * 35,
+        x,
+        z
+      });
+    }
+
+    function spawnNightZombie(x, z) {
+      const grp = new THREE.Group();
+      const zMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.7 });
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.1, 0.52), zMat);
+      torso.position.y = 1.45;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.88), zMat);
+      head.position.y = 2.45;
+      addFacialFeatures(head, false);
+      grp.add(torso, head);
+      grp.position.set(x, 0, z);
+      scene.add(grp);
+      enemyNodes.push({
+        mesh: grp,
+        isAnimal: false,
+        isZombie: true,
+        level: 2,
+        hp: 45,
+        x,
+        z
+      });
+    }
+
+    function initThreeWorld() {
+      const container = document.getElementById('scene-container');
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 400);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+      scene.add(ambientLight);
+
+      sunLight = new THREE.DirectionalLight(0xfffbeb, 1.2);
+      sunLight.position.set(35, 55, 30);
+      sunLight.castShadow = true;
+      scene.add(sunLight);
+
+      targetRingMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.7, 1.05, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+      );
+      targetRingMesh.rotation.x = -Math.PI / 2;
+      targetRingMesh.position.y = 0.08;
+      targetRingMesh.visible = false;
+      scene.add(targetRingMesh);
+
+      applyTimeOfDay(state.timePhaseIndex);
+      populateWorldEnvironment();
+      rebuildPlayerAndPet3D();
+
+      // Right-click drag to rotate 3D camera; left-click to select/move to area
+      const domEl = renderer.domElement;
+      domEl.addEventListener('contextmenu', (e) => e.preventDefault());
+      domEl.addEventListener('mousedown', (e) => {
+        if (e.button === 2) {
+          isRightDragging = true;
+          prevPointer = { x: e.clientX, y: e.clientY };
+        } else if (e.button === 0) {
+          handleLeftClickWorld(e);
+        }
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isRightDragging) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        cameraYaw -= dx * 0.007;
+        cameraPitch = Math.max(0.12, Math.min(1.25, cameraPitch + dy * 0.006));
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (e.button === 2) isRightDragging = false;
+      });
+
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cameraDistance = Math.max(6, Math.min(38, cameraDistance + e.deltaY * 0.01));
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      requestAnimationFrame(animateWorld);
+    }
+
+    function handleLeftClickWorld(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const mouse = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(mouse, camera);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const hitPoint = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(plane, hitPoint)) {
+        hitPoint.x = Math.max(-105, Math.min(105, hitPoint.x));
+        hitPoint.z = Math.max(-105, Math.min(105, hitPoint.z));
+        moveTargetPos = hitPoint.clone();
+        targetRingMesh.position.set(hitPoint.x, 0.09, hitPoint.z);
+        targetRingMesh.visible = true;
+        showToast(`📍 Area dipilih: (${hitPoint.x.toFixed(0)}, ${hitPoint.z.toFixed(0)})`);
+      }
+    }
+
+    function applyTimeOfDay(idx) {
+      state.timePhaseIndex = ((idx % TIME_PHASES.length) + TIME_PHASES.length) % TIME_PHASES.length;
+      const phase = TIME_PHASES[state.timePhaseIndex];
+      if (scene) {
+        scene.background = new THREE.Color(phase.sky);
+        scene.fog = new THREE.FogExp2(phase.fog, 0.0085);
+      }
+      if (sunLight) {
+        sunLight.color.setHex(phase.sunColor);
+        sunLight.intensity = phase.sunIntensity;
+      }
+      if (ambientLight) {
+        ambientLight.intensity = phase.ambIntensity;
+      }
+      if (phase.label.includes('Malam')) {
+        for (let i = 0; i < 4; i++) {
+          spawnNightZombie(playerPos.x + (i - 1.5) * 10, playerPos.z - 16);
+        }
+        showToast('🌙 Malam tiba! Monster Zombie muncul di luar rumah!');
+      }
+      updateHUD();
+    }
+
+    function cycleTimeOfDay() {
+      sfxClick();
+      applyTimeOfDay(state.timePhaseIndex + 1);
+      saveState();
+    }
+
+    // =========================================================================
+    // 5. GAMEPLAY ACTIONS: MINING, COMBAT, SUPER WEAPONS, BUILDING & GARDENING
+    // =========================================================================
+    function performActionSwing() {
+      sfxHit();
+      let minedAny = false;
+      for (const r of rockNodes) {
+        if (r.depleted) continue;
+        if (r.mesh.position.distanceTo(playerPos) < 6.5) {
+          r.hp -= 1;
+          minedAny = true;
+          const gotStone = 15 + Math.floor(Math.random() * 20);
+          state.stones += gotStone;
+          if (Math.random() < 0.12) state.gold += 1;
+          if (Math.random() < 0.03) state.diamonds += 1;
+
+          if (r.hp <= 0) {
+            r.depleted = true;
+            r.mesh.visible = false;
+            r.respawnAt = performance.now() + 60000;
+            showToast(`🪨 Gundukan batu habis! Tumbuh lagi dalam 60 detik (+${gotStone} batu)`);
+          } else {
+            showToast(`⛏️ Dapat +${gotStone} batu!`);
+          }
+          break;
+        }
+      }
+
+      if (!minedAny) {
+        for (let i = enemyNodes.length - 1; i >= 0; i--) {
+          const en = enemyNodes[i];
+          if (en.mesh.position.distanceTo(playerPos) < 6.5) {
+            en.hp -= state.isAdminMode ? 999 : 25;
+            if (en.hp <= 0) {
+              scene.remove(en.mesh);
+              enemyNodes.splice(i, 1);
+              if (en.isAnimal) {
+                state.meat += 2;
+                showToast('🥩 Hewan buruan tertangkap! Dapat +2 Daging');
+              } else {
+                state.gold += en.level * 2;
+                state.tokens += en.level * 3;
+                showToast(`⚔️ Musuh Lv.${en.level} dikalahkan! (+${en.level * 2} 🥇)`);
+              }
+            } else {
+              showToast(`⚔️ Menyerang target! Sisa HP: ${en.hp}`);
+            }
+            saveState();
+            break;
+          }
+        }
+      }
+    }
+
+    function shootRangedWeapon(aimPoint = null) {
+      sfxShoot();
+      const origin = new THREE.Vector3(playerPos.x, 1.5, playerPos.z);
+      let dir;
+      if (aimPoint) {
+        dir = new THREE.Vector3(aimPoint.x - origin.x, 0, aimPoint.z - origin.z);
+        if (dir.lengthSq() < 0.0001) {
+          dir = new THREE.Vector3(Math.sin(cameraYaw), 0, Math.cos(cameraYaw));
+        } else {
+          dir.normalize();
+        }
+        if (playerGroup) {
+          playerGroup.rotation.y = Math.atan2(dir.x, dir.z);
+        }
+      } else {
+        dir = new THREE.Vector3(Math.sin(cameraYaw), 0, Math.cos(cameraYaw)).normalize();
+      }
+      const bullet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      bullet.position.copy(origin);
+      scene.add(bullet);
+      projectiles.push({ mesh: bullet, vel: dir.multiplyScalar(1.4), life: 60, explosive: false, scale: 1 });
+    }
+    function handleLeftClickWorld(e) {
+      getAudioCtx();
+      const rect = renderer.domElement.getBoundingClientRect();
+      const mouse = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(mouse, camera);
+
+      const hitPoint = new THREE.Vector3();
+      const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      if (!raycaster.ray.intersectPlane(groundPlane, hitPoint)) return;
+
+      hitPoint.x = Math.max(-105, Math.min(105, hitPoint.x));
+      hitPoint.z = Math.max(-105, Math.min(105, hitPoint.z));
+
+      // Check direct click on rock or enemy/zombie
+      const activeRockMeshes = rockNodes.filter(r => !r.depleted).map(r => r.mesh);
+      const rockHits = raycaster.intersectObjects(activeRockMeshes, true);
+      const enemyRoots = enemyNodes.map(en => en.mesh);
+      const enemyHits = raycaster.intersectObjects(enemyRoots, true);
+
+      if (clickActionMode === 'move') {
+        moveTargetPos = hitPoint.clone();
+        targetRingMesh.position.set(hitPoint.x, 0.09, hitPoint.z);
+        targetRingMesh.visible = true;
+        showToast(`📍 Jalan ke area (${hitPoint.x.toFixed(0)}, ${hitPoint.z.toFixed(0)})`);
+        return;
+      }
+
+      if (clickActionMode === 'shoot') {
+        shootRangedWeapon(hitPoint);
+        return;
+      }
+
+      if (clickActionMode === 'hit_mine') {
+        if (rockHits.length > 0) {
+          const rObj = rockNodes.find(r => r.mesh === rockHits[0].object);
+          if (rObj) {
+            if (rObj.mesh.position.distanceTo(playerPos) > 7.5) {
+              moveTargetPos = new THREE.Vector3(rObj.x, 0, rObj.z);
+              targetRingMesh.position.set(rObj.x, 0.09, rObj.z);
+              targetRingMesh.visible = true;
+            }
+            performActionSwing();
+            return;
+          }
+        }
+        if (enemyHits.length > 0) {
+          const hitRoot = enemyHits[0].object.parent && enemyNodes.some(en => en.mesh === enemyHits[0].object.parent)
+            ? enemyHits[0].object.parent
+            : enemyHits[0].object;
+          const enObj = enemyNodes.find(en => en.mesh === hitRoot);
+          if (enObj && enObj.mesh.position.distanceTo(playerPos) > 7.5) {
+            moveTargetPos = new THREE.Vector3(enObj.x, 0, enObj.z);
+            targetRingMesh.position.set(enObj.x, 0.09, enObj.z);
+            targetRingMesh.visible = true;
+          }
+        }
+        performActionSwing();
+        return;
+      }
+
+      // 'auto' mode: mine/hit if clicking a rock or nearby monster/animal, otherwise shoot toward clicked spot
+      if (rockHits.length > 0) {
+        const rObj = rockNodes.find(r => r.mesh === rockHits[0].object);
+        if (rObj && rObj.mesh.position.distanceTo(playerPos) <= 7.5) {
+          performActionSwing();
+          return;
+        }
+        if (rObj) {
+          moveTargetPos = new THREE.Vector3(rObj.x, 0, rObj.z);
+          targetRingMesh.position.set(rObj.x, 0.09, rObj.z);
+          targetRingMesh.visible = true;
+          performActionSwing();
+          return;
+        }
+      }
+
+      if (enemyHits.length > 0) {
+        const hitRoot = enemyHits[0].object.parent && enemyNodes.some(en => en.mesh === enemyHits[0].object.parent)
+          ? enemyHits[0].object.parent
+          : enemyHits[0].object;
+        const enObj = enemyNodes.find(en => en.mesh === hitRoot);
+        if (enObj && enObj.mesh.position.distanceTo(playerPos) <= 7.5) {
+          performActionSwing();
+          return;
+        }
+      }
+
+      shootRangedWeapon(hitPoint);
+    }
+
+    function triggerAdminWeapon(kind) {
+      if (!state.isAdminMode) return showToast('👑 Aktifkan ADMIN SUPER POWER dulu!');
+      sfxExplosion(kind === 'nuke' ? 2.5 : kind === 'missile' ? 1.6 : 1.1);
+      const targetPos = playerPos.clone().add(new THREE.Vector3(Math.sin(cameraYaw) * 14, 0, Math.cos(cameraYaw) * 14));
+      const sc = kind === 'nuke' ? 7 : kind === 'missile' ? 4 : 2.5;
+      const boom = new THREE.Mesh(
+        new THREE.SphereGeometry(sc, 16, 16),
+        new THREE.MeshBasicMaterial({ color: kind === 'nuke' ? 0xc084fc : 0xf97316, transparent: true, opacity: 0.75 })
+      );
+      boom.position.copy(targetPos);
+      scene.add(boom);
+      setTimeout(() => scene.remove(boom), 450);
+
+      for (let i = enemyNodes.length - 1; i >= 0; i--) {
+        if (enemyNodes[i].mesh.position.distanceTo(targetPos) < sc * 2.4) {
+          scene.remove(enemyNodes[i].mesh);
+          enemyNodes.splice(i, 1);
+          state.gold += 3;
+        }
+      }
+
+      if (kind === 'destroy' || kind === 'nuke') {
+        for (let i = builtStructures.length - 1; i >= 0; i--) {
+          if (builtStructures[i].position.distanceTo(targetPos) < sc * 5.5) {
+            scene.remove(builtStructures[i]);
+            builtStructures.splice(i, 1);
+          }
+        }
+      }
+      showToast(`👑 Senjata Admin [${kind.toUpperCase()}] meledak!`);
+    }
+
+    function teleportToChildArea() {
+      sfxJump();
+      playerPos.set(0, 0, 12);
+      moveTargetPos = null;
+      targetRingMesh.visible = false;
+      showToast('🌀 Menyeberang lewat Dimensi ke Area Karakter Anak!');
+    }
+
+    function openWorldActionModal() {
+      sfxClick();
+      renderWorldModalLists();
+      document.getElementById('world-action-modal').classList.remove('hidden');
+    }
+    function closeWorldActionModal() {
+      document.getElementById('world-action-modal').classList.add('hidden');
+    }
+
+    function renderWorldModalLists() {
+      const bList = document.getElementById('building-options-list');
+      bList.innerHTML = BUILD_BLUEPRINTS.map(bp => `
+        <div class="flex items-center justify-between bg-slate-900 px-3 py-2 rounded-xl border border-white/10">
+          <div>
+            <div class="font-extrabold text-white">${bp.name}</div>
+            <div class="text-[11px] text-slate-300">Butuh: 🪵 ${bp.wood} • 🪨 ${bp.stone}</div>
+          </div>
+          <button onclick="buildStructure3D('${bp.id}')" class="rbx-btn rbx-btn-green px-3 py-1">Bangun</button>
+        </div>
+      `).join('');
+
+      const gList = document.getElementById('garden-farm-list');
+      gList.innerHTML = GARDEN_FARM_ITEMS.map(item => `
+        <div class="flex items-center justify-between bg-slate-900 px-3 py-2 rounded-xl border border-white/10">
+          <div>
+            <div class="font-extrabold text-white">${item.name}</div>
+            <div class="text-[11px] text-amber-300">Biaya: 🥇 ${item.costGold} Emas</div>
+          </div>
+          <button onclick="plantOrAddFarm('${item.id}')" class="rbx-btn rbx-btn-blue px-3 py-1">Tanam / Tambah</button>
+        </div>
+      `).join('');
+
+      const vList = document.getElementById('vehicle-garage-list');
+      vList.innerHTML = VEHICLE_LIST.map(v => {
+        const active = state.activeVehicle === v.id;
+        return `
+          <button onclick="toggleRideVehicle('${v.id}')" class="rbx-btn ${active ? 'rbx-btn-red' : 'rbx-btn-yellow'} px-2.5 py-2 text-left">
+            ${active ? '🛑 Turun ' : '🚀 Naik '}${v.name}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function buildStructure3D(bpId) {
+      const bp = BUILD_BLUEPRINTS.find(x => x.id === bpId);
+      if (!bp) return;
+      if (!state.isAdminMode && (state.wood < bp.wood || state.stones < bp.stone)) {
+        sfxWrong();
+        showToast('❌ Kayu atau batu tidak mencukupi!');
+        return;
+      }
+      if (!state.isAdminMode) {
+        state.wood -= bp.wood;
+        state.stones -= bp.stone;
+      }
+      sfxCorrect();
+
+      const grp = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(bp.w, bp.h, bp.w),
+        new THREE.MeshStandardMaterial({ color: bp.color, roughness: 0.65 })
+      );
+      base.position.y = bp.h / 2;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      grp.add(base);
+
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(bp.w * 0.78, bp.h * 0.45, 4),
+        new THREE.MeshStandardMaterial({ color: 0x991b1b })
+      );
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = bp.h + (bp.h * 0.225);
+      grp.add(roof);
+
+      const spawnPos = playerPos.clone().add(new THREE.Vector3(Math.sin(cameraYaw) * 7, 0, Math.cos(cameraYaw) * 7));
+      grp.position.set(spawnPos.x, 0, spawnPos.z);
+      scene.add(grp);
+      builtStructures.push(grp);
+      saveState();
+      showToast(`🏗️ ${bp.name} berhasil dibangun!`);
+    }
+
+    function plantOrAddFarm(itemId) {
+      const item = GARDEN_FARM_ITEMS.find(x => x.id === itemId);
+      if (!item) return;
+      if (!state.isAdminMode && state.gold < item.costGold) {
+        sfxWrong();
+        showToast('❌ Emas tidak cukup!');
+        return;
+      }
+      if (!state.isAdminMode) state.gold -= item.costGold;
+      sfxCorrect();
+
+      const durInput = parseInt(document.getElementById('crop-duration-input').value, 10);
+      const durationSec = item.kind === 'chicken' ? 60 : item.kind === 'livestock' ? 180 : Math.max(10, durInput || 30);
+
+      const pos = playerPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8));
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.65, 12, 12),
+        new THREE.MeshStandardMaterial({ color: item.color })
+      );
+      mesh.position.set(pos.x, 0.65, pos.z);
+      scene.add(mesh);
+
+      gardenPlots.push({
+        mesh,
+        item,
+        readyAt: performance.now() + durationSec * 1000,
+        watered: false
+      });
+      saveState();
+      showToast(`🌱 ${item.name} ditambahkan (${durationSec}s)!`);
+    }
+
+    function waterAllGardenPlots() {
+      sfxCorrect();
+      gardenPlots.forEach(p => {
+        p.watered = true;
+        p.readyAt = Math.max(performance.now(), p.readyAt - 5000);
+      });
+      showToast('💧 Semua tanaman & kandang telah disiram!');
+    }
+
+    function toggleRideVehicle(vehId) {
+      sfxJump();
+      state.activeVehicle = state.activeVehicle === vehId ? null : vehId;
+      saveState();
+      rebuildPlayerAndPet3D();
+      renderWorldModalLists();
+      showToast(state.activeVehicle ? '🚗 Kendaraan dinaiki!' : '🚶 Turun dari kendaraan.');
+    }
+
+    function exchangeStonesForGold() {
+      if (state.stones < 1000) return showToast('❌ Butuh minimal 1000 🪨 Batu');
+      state.stones -= 1000;
+      state.gold += 10;
+      sfxCorrect();
+      saveState();
+      showToast('🔄 Ditukar: 1000 🪨 → +10 🥇 Emas!');
+    }
+
+    function exchangeStonesForDiamond() {
+      if (state.stones < 5000) return showToast('❌ Butuh minimal 5000 🪨 Batu');
+      state.stones -= 5000;
+      state.diamonds += 1;
+      sfxCorrect();
+      saveState();
+      showToast('💎 Ditukar: 5000 🪨 → +1 💎 Diamond!');
+    }
+
+    function buyPetFood() {
+      if (state.gold < 1) return showToast('❌ Butuh minimal 1 🥇 Emas');
+      state.gold -= 1;
+      state.petFood += 10;
+      sfxCorrect();
+      saveState();
+      showToast('🍖 Dibeli: 1 🥇 Emas → +10 Pakan Pet!');
+    }
+
+    function feedAllPets() {
+      if (state.petFood <= 0) return showToast('❌ Pakan pet habis! Beli dengan 1 🥇 Emas');
+      state.petFood -= 1;
+      state.petHungerSeconds = 180;
+      sfxCorrect();
+      saveState();
+      showToast('🐾 Pet diberi makan! Kenyang selama 3 menit.');
+    }
+
+    // =========================================================================
+    // 6. PROFILE, CHARACTER & 300+ GEAR / 50 PETS MODAL HANDLERS
+    // =========================================================================
+    function openProfileModal() {
+      sfxClick();
+      document.getElementById('input-player-name').value = state.playerName;
+      document.getElementById('input-player-class').value = state.playerClass;
+      renderCharacterGrid();
+      document.getElementById('profile-modal').classList.remove('hidden');
+      refreshPreviewCanvases();
+    }
+
+    function closeProfileModal() {
+      document.getElementById('profile-modal').classList.add('hidden');
+    }
+
+    function renderCharacterGrid() {
+      const grid = document.getElementById('character-grid');
+      grid.innerHTML = DEFAULT_CHARACTERS.map(c => {
+        const selected = state.characterId === c.id;
+        return `
+          <button type="button" onclick="selectCharacterPreset('${c.id}')" class="p-2 rounded-xl border text-left transition ${selected ? 'bg-sky-500/25 border-sky-400' : 'bg-slate-900/80 border-white/15 hover:border-white/40'}">
+            <div class="text-xs font-extrabold text-white">${c.name}</div>
+            <div class="text-[10px] text-slate-300">${c.role}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCharacterPreset(id) {
+      sfxClick();
+      state.characterId = id;
+      renderCharacterGrid();
+      rebuildPlayerAndPet3D();
+    }
+
+    function setSkinColor(hex) {
+      sfxClick();
+      state.skinColor = hex;
+      rebuildPlayerAndPet3D();
+    }
+
+    function saveProfileAndClose() {
+      sfxCorrect();
+      state.playerName = (document.getElementById('input-player-name').value || 'Explorer').trim().slice(0, 20);
+      state.playerClass = document.getElementById('input-player-class').value || 'Kelas 3 SD';
+      saveState();
+      rebuildPlayerAndPet3D();
+      closeProfileModal();
+      showToast(`✅ Profil ${state.playerName} (${state.playerClass}) tersimpan!`);
+    }
+
+    function openGearShopModal(cat = 'all') {
+      sfxClick();
+      document.getElementById('gear-shop-modal').classList.remove('hidden');
+      renderGearCatalog(cat);
+      refreshPreviewCanvases();
+    }
+
+    function closeGearShopModal() {
+      document.getElementById('gear-shop-modal').classList.add('hidden');
+    }
+
+    function renderGearCatalog(typeFilter) {
+      const grid = document.getElementById('gear-catalog-grid');
+      const filtered = typeFilter === 'all' ? catalog.slice(0, 90) : catalog.filter(i => i.type === typeFilter);
+
+      grid.innerHTML = filtered.map(item => {
+        const unlocked = state.unlockedItems.includes(item.id) || state.isAdminMode;
+        const equipped = state.equipped[item.type] === item.id;
+        const isRare = item.tier === 'Rare';
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-white/15 flex flex-col justify-between gap-2 ${isRare ? 'rare-aura-card' : ''}">
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/10 text-purple-200">${item.tier}</span>
+                <span class="text-[11px] font-extrabold text-cyan-300">💎 ${item.priceDiamond}</span>
+              </div>
+              <div class="text-xs font-extrabold text-white mt-1">${item.name}</div>
+            </div>
+            ${
+              unlocked
+                ? `<button onclick="equipCatalogItem('${item.id}')" class="rbx-btn ${equipped ? 'rbx-btn-green' : 'rbx-btn-blue'} px-2.5 py-1 text-[11px]">${equipped ? '✓ Terpakai' : 'Pasang'}</button>`
+                : `<button onclick="buyCatalogItem('${item.id}')" class="rbx-btn rbx-btn-yellow px-2.5 py-1 text-[11px]">Beli (💎 ${item.priceDiamond})</button>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buyCatalogItem(id) {
+      const item = catalog.find(i => i.id === id);
+      if (!item) return;
+      if (state.diamonds < item.priceDiamond) {
+        sfxWrong();
+        showToast(`❌ Diamond kurang! Butuh ${item.priceDiamond} 💎`);
+        return;
+      }
+      state.diamonds -= item.priceDiamond;
+      if (!state.unlockedItems.includes(id)) state.unlockedItems.push(id);
+      state.equipped[item.type] = id;
+      sfxCorrect();
+      saveState();
+      rebuildPlayerAndPet3D();
+      renderGearCatalog('all');
+      showToast(`🎉 Membeli & memasang ${item.name}!`);
+    }
+
+    function equipCatalogItem(id) {
+      const item = catalog.find(i => i.id === id);
+      if (!item) return;
+      state.equipped[item.type] = id;
+      sfxClick();
+      saveState();
+      rebuildPlayerAndPet3D();
+      renderGearCatalog(item.type);
+      showToast(`✨ Memasang ${item.name}`);
+    }
+
+    // =========================================================================
+    // 7. ADMIN CENTER DISABLED IN PUBLIC GITHUB PAGES BUILD
+    let adminSessionAuthenticated = false;
+    function openAdminModal() { showToast('🔒 Admin Center tidak tersedia pada versi publik.'); }
+    function closeAdminModal() {}
+    function syncAdminModalVisibility() {}
+    function submitAdminLogin() { showToast('🔒 Admin Center dinonaktifkan pada versi publik.'); }
+    function logoutAdminSession() { adminSessionAuthenticated = false; state.isAdminMode = false; saveState(); }
+    function toggleAdminSuperPower() { state.isAdminMode = false; showToast('🔒 Fitur Admin hanya tersedia pada versi privat.'); }
+    function adminGrantResources() { showToast('🔒 Fitur Admin hanya tersedia pada versi privat.'); }
+    function adminUnlockAllRare() { showToast('🔒 Fitur Admin hanya tersedia pada versi privat.'); }
+    function adminResetResources() { showToast('🔒 Fitur Admin hanya tersedia pada versi privat.'); }
+    function saveAdminWords() { showToast('🔒 Pengelolaan kata Admin tidak tersedia pada versi publik.'); }
+
+    // 8. SPELLING BEE ARENA (90 WORDS, 30 RANDOM VARIATIONS, VOICE & TYPING)
+    // =========================================================================
+    let spellingTimerInterval = null;
+    let timeLeftSec = 10.0;
+    let roundStarted = false;
+    let recognition = null;
+    let isListeningVoice = false;
+
+    function getCurrentWord() {
+      const seq = state.variations[state.variationIndex] || state.words;
+      return seq[state.wordIndexInVariation % seq.length];
+    }
+
+    function openSpellingArena() {
+      sfxClick();
+      document.getElementById('spelling-modal').classList.remove('hidden');
+      prepareSpellingPrompt(false);
+    }
+
+    function closeSpellingArena() {
+      stopVoiceRecognition();
+      clearInterval(spellingTimerInterval);
+      document.getElementById('spelling-modal').classList.add('hidden');
+    }
+
+    function prepareSpellingPrompt(autoStart) {
+      clearInterval(spellingTimerInterval);
+      roundStarted = false;
+      timeLeftSec = 10.0;
+
+      const word = getCurrentWord();
+      const disp = document.getElementById('target-word-display');
+      disp.textContent = word;
+      disp.classList.remove('revealed');
+
+      document.getElementById('spelling-answer-input').value = '';
+      document.getElementById('spelling-feedback-text').textContent = '';
+      document.getElementById('voice-transcript-text').textContent = 'Klik tombol Mic untuk mengeja lewat suara';
+      document.getElementById('round-complete-modal').classList.add('hidden');
+
+      document.getElementById('spelling-variation-info').textContent =
+        `Variasi Acak #${state.variationIndex + 1} dari 30 • Kata ${state.wordIndexInVariation + 1}/90`;
+      document.getElementById('spelling-timer-text').textContent = '10.0s';
+      document.getElementById('learn-timer-bar').style.width = '100%';
+
+      if (autoStart) {
+        startCurrentWordRound();
+      } else {
+        document.getElementById('space-wait-overlay').classList.remove('hidden');
+        document.getElementById('word-active-box').classList.add('hidden');
+      }
+      updateSpellingStatsUI();
+    }
+
+    function startCurrentWordRound() {
+      if (roundStarted) return;
+      roundStarted = true;
+      document.getElementById('space-wait-overlay').classList.add('hidden');
+      document.getElementById('word-active-box').classList.remove('hidden');
+
+      const inp = document.getElementById('spelling-answer-input');
+      setTimeout(() => inp.focus(), 40);
+
+      const word = getCurrentWord();
+      speakEnglishWord(word, false);
+
+      timeLeftSec = 10.0;
+      clearInterval(spellingTimerInterval);
+      spellingTimerInterval = setInterval(() => {
+        timeLeftSec = Math.max(0, timeLeftSec - 0.1);
+        document.getElementById('spelling-timer-text').textContent = `${timeLeftSec.toFixed(1)}s`;
+        document.getElementById('learn-timer-bar').style.width = `${(timeLeftSec / 10) * 100}%`;
+        if (timeLeftSec <= 3 && timeLeftSec > 0 && Math.abs((timeLeftSec * 10) % 10) < 1.1) {
+          playTone(920, 0.05, 'sine', 0.08);
+        }
+        if (timeLeftSec <= 0) {
+          clearInterval(spellingTimerInterval);
+          evaluateSpellingAnswer('', true);
+        }
+      }, 100);
+    }
+
+    function revealTargetWord() {
+      sfxClick();
+      document.getElementById('target-word-display').classList.add('revealed');
+    }
+
+    function speakCurrentWord(slow) {
+      sfxClick();
+      speakEnglishWord(getCurrentWord(), slow);
+    }
+
+    function submitTypedSpelling(e) {
+      e.preventDefault();
+      if (!roundStarted) return;
+      const val = document.getElementById('spelling-answer-input').value.trim();
+      evaluateSpellingAnswer(val, false);
+    }
+
+    function evaluateSpellingAnswer(userAns, timedOut) {
+      clearInterval(spellingTimerInterval);
+      stopVoiceRecognition();
+      roundStarted = false;
+
+      const target = getCurrentWord().toUpperCase().replace(/[^A-Z]/g, '');
+      const cleanAns = (userAns || '').toUpperCase().replace(/[^A-Z]/g, '');
+      const isCorrect = !timedOut && cleanAns === target;
+
+      const fb = document.getElementById('spelling-feedback-text');
+      if (isCorrect) {
+        sfxCorrect();
+        state.roundCorrect += 1;
+        state.streak += 1;
+        state.roundScore += 10 + Math.round(timeLeftSec);
+        state.tokens += 5;
+        fb.className = 'text-xs font-extrabold text-emerald-400';
+        fb.textContent = `✅ Benar! Ejaan: ${getCurrentWord()} (+5 🪙)`;
+      } else {
+        sfxWrong();
+        state.roundWrong += 1;
+        state.streak = 0;
+        fb.className = 'text-xs font-extrabold text-rose-400';
+        fb.textContent = timedOut
+          ? `⏰ Waktu habis! Ejaan yang benar: ${getCurrentWord()}`
+          : `❌ Kurang tepat ("${userAns}"). Ejaan yang benar: ${getCurrentWord()}`;
+      }
+
+      updateSpellingStatsUI();
+      saveState();
+
+      setTimeout(() => {
+        state.wordIndexInVariation += 1;
+        if (state.wordIndexInVariation >= 90) {
+          showVariationSummary();
+        } else {
+          prepareSpellingPrompt(true);
+        }
+      }, 1100);
+    }
+
+    function showVariationSummary() {
+      document.getElementById('word-active-box').classList.add('hidden');
+      const total = Math.max(1, state.roundCorrect + state.roundWrong);
+      const accuracy = Math.round((state.roundCorrect / total) * 100);
+      let bonusText = '';
+      if (state.roundCorrect === 90) {
+        state.diamonds += 1;
+        sfxCorrect();
+        bonusText = '<div class="text-cyan-300 font-black">💎 PERFECT 90/90! Bonus +1 Diamond!</div>';
+      }
+      saveState();
+      document.getElementById('round-summary-title').textContent = `🎉 Variasi Acak #${state.variationIndex + 1} Selesai!`;
+      document.getElementById('round-summary-stats').innerHTML = `
+        <div>Skor: <span class="text-amber-300">${state.roundScore}</span> • Akurasi: <span class="text-emerald-300">${accuracy}%</span></div>
+        <div>Benar: <span class="text-emerald-400">${state.roundCorrect}</span> • Salah: <span class="text-rose-400">${state.roundWrong}</span></div>
+        ${bonusText}
+      `;
+      document.getElementById('round-complete-modal').classList.remove('hidden');
+    }
+
+    function advanceToNextVariation() {
+      sfxClick();
+      state.variationIndex = (state.variationIndex + 1) % state.variations.length;
+      state.wordIndexInVariation = 0;
+      state.roundScore = 0;
+      state.roundCorrect = 0;
+      state.roundWrong = 0;
+      prepareSpellingPrompt(false);
+    }
+
+    function toggleVoiceSpelling() {
+      if (isListeningVoice) {
+        stopVoiceRecognition();
+        return;
+      }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('❌ Browser Anda belum mendukung SpeechRecognition. Gunakan mode ketik.');
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = 'en-US';
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      isListeningVoice = true;
+      document.getElementById('voice-mic-btn').textContent = '⏹️ Stop Mic';
+      document.getElementById('voice-transcript-text').textContent = 'Mendengarkan...';
+
+      recognition.onresult = (event) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+        }
+        document.getElementById('voice-transcript-text').textContent = transcript;
+        if (event.results[event.results.length - 1].isFinal) {
+          evaluateSpellingAnswer(transcript, false);
+        }
+      };
+
+      recognition.onerror = () => stopVoiceRecognition();
+      recognition.onend = () => stopVoiceRecognition();
+      recognition.start();
+    }
+
+    function stopVoiceRecognition() {
+      isListeningVoice = false;
+      const btn = document.getElementById('voice-mic-btn');
+      if (btn) btn.textContent = '🎤 Mulai Bicara';
+      if (recognition) {
+        try { recognition.stop(); } catch (_) {}
+        recognition = null;
+      }
+    }
+
+    function updateSpellingStatsUI() {
+      document.getElementById('spelling-score-text').textContent = state.roundScore;
+      document.getElementById('spelling-correct-text').textContent = state.roundCorrect;
+      document.getElementById('spelling-wrong-text').textContent = state.roundWrong;
+      document.getElementById('spelling-streak-text').textContent = state.streak;
+    }
+
+    // =========================================================================
+    // 9. CHAT WITH EMOTICONS & HUD
+    // =========================================================================
+    const chatChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('sbk3d_chat_channel') : null;
+    if (chatChannel) {
+      chatChannel.onmessage = (ev) => {
+        if (ev.data && ev.data.sender && ev.data.text) {
+          pushChatLine(ev.data.sender, ev.data.text, false);
+        }
+      };
+    }
+
+    function insertEmote(emo) {
+      sfxClick();
+      const inp = document.getElementById('chat-input-field');
+      inp.value = (inp.value || '') + emo;
+      inp.focus();
+    }
+
+    function sendChatMessage(e) {
+      e.preventDefault();
+      const inp = document.getElementById('chat-input-field');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      sfxClick();
+      pushChatLine(state.playerName, text, true);
+      if (chatChannel) {
+        chatChannel.postMessage({ sender: state.playerName, text });
+      }
+    }
+
+    function pushChatLine(sender, text, isSelf) {
+      state.chatHistory.push({ sender, text });
+      if (state.chatHistory.length > 40) state.chatHistory.shift();
+      renderChatMessages();
+      if (isSelf) {
+        setTimeout(() => {
+          const replies = ['Seru banget! 🎉', 'Semangat belajar Spelling Bee! 🐝', 'Ayo berburu & menambang! ⛏️', 'Keren pet-nya! 😄'];
+          const r = replies[Math.floor(Math.random() * replies.length)];
+          state.chatHistory.push({ sender: 'Teman 3D', text: r });
+          renderChatMessages();
+        }, 900);
+      }
+    }
+
+    function renderChatMessages() {
+      const box = document.getElementById('chat-messages');
+      box.innerHTML = state.chatHistory.map(m => `
+        <div class="bg-slate-900/85 px-2.5 py-1.5 rounded-xl border border-white/10">
+          <span class="font-extrabold text-amber-300">${m.sender}:</span>
+          <span class="text-slate-100 ml-1">${m.text}</span>
+        </div>
+      `).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function updateHUD() {
+      const phase = TIME_PHASES[state.timePhaseIndex] || TIME_PHASES[0];
+      document.getElementById('hud-player-name').textContent = state.isAdminMode ? `👑 ${state.playerName}` : state.playerName;
+      document.getElementById('hud-player-class').textContent = `${state.playerClass} • ${phase.label}`;
+      document.getElementById('hud-tokens').textContent = state.tokens;
+      document.getElementById('hud-gold').textContent = state.gold;
+      document.getElementById('hud-diamonds').textContent = state.diamonds;
+      document.getElementById('hud-stones').textContent = state.stones;
+      document.getElementById('hud-wood').textContent = state.wood;
+      document.getElementById('hud-meat').textContent = state.meat;
+      document.getElementById('hud-petfood').textContent = state.petFood;
+      document.getElementById('pet-feed-timer').textContent = `${state.petHungerSeconds}s`;
+      document.getElementById('hud-hp').textContent = state.hp;
+
+      const petItem = catalog.find(i => i.id === state.equipped.pet);
+      document.getElementById('active-pet-status').textContent = `🐾 ${petItem ? petItem.species : 'Pet'}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-banner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function changeVoiceGender(val) {
+      sfxClick();
+      state.voiceGender = val;
+      saveState();
+      speakEnglishWord(getCurrentWord(), false);
+    }
+
+    function changeIslandBiome(val) {
+      sfxClick();
+      state.islandBiome = val;
+      saveState();
+      populateWorldEnvironment();
+      showToast(`🏝️ Berpindah ke tema pulau: ${val}`);
+    }
+
+    // =========================================================================
+    // 10. MAIN ANIMATION LOOP & KEYBOARD CONTROLS
+    // =========================================================================
+    let lastFrameTime = performance.now();
+    let petHungerAccum = 0;
+
+    function animateWorld(now) {
+      requestAnimationFrame(animateWorld);
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      // Pet hunger countdown every 1s
+      petHungerAccum += dt;
+      if (petHungerAccum >= 1) {
+        petHungerAccum -= 1;
+        if (state.petHungerSeconds > 0) {
+          state.petHungerSeconds -= 1;
+          document.getElementById('pet-feed-timer').textContent = `${state.petHungerSeconds}s`;
+        }
+      }
+
+      // Respawn depleted rock mounds after 60 seconds
+      for (const r of rockNodes) {
+        if (r.depleted && now >= r.respawnAt) {
+          r.depleted = false;
+          r.hp = 3;
+          r.mesh.visible = true;
+        }
+      }
+
+      // Check ready garden/farm plots
+      for (let i = gardenPlots.length - 1; i >= 0; i--) {
+        const plot = gardenPlots[i];
+        if (now >= plot.readyAt) {
+          if (plot.item.kind === 'chicken') {
+            state.gold += 1;
+            showToast('🐔 Ayam bertelur & menetas dalam 60s! (+1 🥇)');
+          } else if (plot.item.kind === 'livestock') {
+            state.meat += 2;
+            showToast('🐄 Ternak berkembang biak! (+2 🥩)');
+          } else {
+            state.wood += plot.item.yieldCount * 3;
+            state.gold += 1;
+            showToast(`🌸 ${plot.item.name} siap panen!`);
+          }
+          scene.remove(plot.mesh);
+          gardenPlots.splice(i, 1);
+          saveState();
+        }
+      }
+
+      // Player movement via WASD / Arrow keys
+      let moveForward = 0;
+      let moveRight = 0;
+      if (keysDown['KeyW'] || keysDown['ArrowUp']) moveForward += 1;
+      if (keysDown['KeyS'] || keysDown['ArrowDown']) moveForward -= 1;
+      if (keysDown['KeyD'] || keysDown['ArrowRight']) moveRight += 1;
+      if (keysDown['KeyA'] || keysDown['ArrowLeft']) moveRight -= 1;
+
+      const vehObj = state.activeVehicle ? VEHICLE_LIST.find(v => v.id === state.activeVehicle) : null;
+      const speed = state.isAdminMode ? 26 : (vehObj ? vehObj.speed : 11);
+
+      if (moveForward !== 0 || moveRight !== 0) {
+        moveTargetPos = null;
+        targetRingMesh.visible = false;
+        const forwardVec = new THREE.Vector3(Math.sin(cameraYaw), 0, Math.cos(cameraYaw));
+        const rightVec = new THREE.Vector3(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
+        const dir = new THREE.Vector3()
+          .addScaledVector(forwardVec, moveForward)
+          .addScaledVector(rightVec, moveRight)
+          .normalize();
+        playerPos.addScaledVector(dir, speed * dt);
+        if (playerGroup) {
+          playerGroup.rotation.y = Math.atan2(dir.x, dir.z);
+        }
+      } else if (moveTargetPos) {
+        const toTarget = new THREE.Vector3().subVectors(moveTargetPos, playerPos);
+        toTarget.y = 0;
+        if (toTarget.length() > 0.6) {
+          toTarget.normalize();
+          playerPos.addScaledVector(toTarget, speed * dt);
+          if (playerGroup) playerGroup.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+        } else {
+          moveTargetPos = null;
+          targetRingMesh.visible = false;
+        }
+      }
+
+      playerPos.x = Math.max(-105, Math.min(105, playerPos.x));
+      playerPos.z = Math.max(-105, Math.min(105, playerPos.z));
+
+      // Jump physics (Spacebar)
+      if (!isGrounded || playerVelY !== 0) {
+        playerPos.y += playerVelY * dt;
+        playerVelY -= 26 * dt;
+        if (playerPos.y <= 0) {
+          playerPos.y = 0;
+          playerVelY = 0;
+          isGrounded = true;
+        }
+      }
+
+      if (playerGroup) {
+        playerGroup.position.copy(playerPos);
+        if (rareAuraRing) rareAuraRing.rotation.z += dt * 2.5;
+      }
+
+      if (vehicleMeshGroup) {
+        vehicleMeshGroup.position.set(playerPos.x, 0, playerPos.z);
+        if (playerGroup) vehicleMeshGroup.rotation.y = playerGroup.rotation.y;
+      }
+
+      if (petGroup) {
+        const desiredPetPos = new THREE.Vector3(playerPos.x - 1.7, Math.abs(Math.sin(now * 0.006)) * 0.25, playerPos.z - 1.3);
+        petGroup.position.lerp(desiredPetPos, 0.08);
+        petGroup.lookAt(playerPos.x, 0.9, playerPos.z);
+      }
+
+      // Night Zombies chase & bite outside shelters
+      const isNight = TIME_PHASES[state.timePhaseIndex].label.includes('Malam');
+      for (const en of enemyNodes) {
+        if (en.isZombie && isNight) {
+          const toPlayer = new THREE.Vector3().subVectors(playerPos, en.mesh.position);
+          toPlayer.y = 0;
+          const dist = toPlayer.length();
+          if (dist > 1.5 && dist < 45) {
+            toPlayer.normalize();
+            en.mesh.position.addScaledVector(toPlayer, 4.5 * dt);
+            en.mesh.lookAt(playerPos.x, 0, playerPos.z);
+          } else if (dist <= 1.8 && !state.isAdminMode) {
+            state.hp = Math.max(0, state.hp - 12 * dt);
+            document.getElementById('hud-hp').textContent = Math.ceil(state.hp);
+            if (state.hp <= 0) {
+              state.hp = 100;
+              playerPos.set(0, 0, 12);
+              sfxWrong();
+              showToast('🧟 Terkena gigitan Zombie! Respawn di area aman.');
+              saveState();
+            }
+          }
+        }
+      }
+
+      // Projectiles update
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.mesh.position.add(p.vel);
+        p.life -= 1;
+        for (let j = enemyNodes.length - 1; j >= 0; j--) {
+          if (enemyNodes[j].mesh.position.distanceTo(p.mesh.position) < 2.2) {
+            enemyNodes[j].hp -= 35;
+            if (enemyNodes[j].hp <= 0) {
+              scene.remove(enemyNodes[j].mesh);
+              enemyNodes.splice(j, 1);
+              state.gold += 2;
+              saveState();
+              showToast('🎯 Target tumbang! (+2 🥇)');
+            }
+            p.life = 0;
+            break;
+          }
+        }
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Update camera around player using yaw & pitch
+      const camX = playerPos.x - Math.sin(cameraYaw) * Math.cos(cameraPitch) * cameraDistance;
+      const camY = Math.max(1.8, playerPos.y + Math.sin(cameraPitch) * cameraDistance);
+      const camZ = playerPos.z - Math.cos(cameraYaw) * Math.cos(cameraPitch) * cameraDistance;
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(playerPos.x, playerPos.y + 1.8, playerPos.z);
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      keysDown[e.code] = true;
+
+      // Spacebar behavior: start Spelling Bee word if modal open, otherwise jump in 3D world
+      if (e.code === 'Space') {
+        const spellingOpen = !document.getElementById('spelling-modal').classList.contains('hidden');
+        const typingInInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName);
+        if (spellingOpen && !typingInInput && !roundStarted) {
+          e.preventDefault();
+          startCurrentWordRound();
+          return;
+        }
+        if (!typingInInput && isGrounded) {
+          e.preventDefault();
+          playerVelY = 11.5;
+          isGrounded = false;
+          sfxJump();
+        }
+      }
+
+      if (e.code === 'KeyF' && !['INPUT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName)) {
+        performActionSwing();
+      }
+      if (e.code === 'KeyG' && !['INPUT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName)) {
+        shootRangedWeapon();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keysDown[e.code] = false;
+    });
+
+    window.onload = function () {
+      loadState();
+      const vg = document.getElementById('voice-gender-select');
+      if (vg) vg.value = state.voiceGender;
+      const ib = document.getElementById('island-biome-select');
+      if (ib) ib.value = state.islandBiome;
+
+      const adminPassInp = document.getElementById('admin-login-pass');
+      if (adminPassInp) {
+        adminPassInp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitAdminLogin();
+          }
+        });
+      }
+
+      updateHUD();
+      renderChatMessages();
+      initThreeWorld();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+      }
+    };
+  </script>
+</body>
+</html>
