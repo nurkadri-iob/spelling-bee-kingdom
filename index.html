@@ -971,7 +971,11 @@
         }
       }
 
-      document.getElementById('admin-super-bar').classList.toggle('hidden', !state.isAdminMode);
+      // Public release: Admin UI is removed, so guard the optional element.
+      const adminSuperBar = document.getElementById('admin-super-bar');
+      if (adminSuperBar) {
+        adminSuperBar.classList.toggle('hidden', !state.isAdminMode);
+      }
       refreshPreviewCanvases();
     }
 
