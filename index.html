@@ -7,6 +7,7 @@
   <meta name="description" content="Game edukasi Spelling Bee dan petualangan 3D untuk siswa Bina Talenta Graha School.">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap');
 
@@ -88,6 +89,9 @@
 
   <!-- TOAST NOTIFICATION -->
   <div id="toast-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-5 py-2.5 rounded-2xl bg-slate-900/95 border-2 border-amber-400 text-amber-200 font-extrabold text-sm shadow-2xl"></div>
+
+  <!-- MULTIPLAYER STATUS -->
+  <div id="multiplayer-status" class="fixed top-[4.5rem] left-3 z-20 rbx-panel px-3 py-1.5 text-[11px] font-extrabold text-emerald-300 pointer-events-none">🌐 Menghubungkan multiplayer...</div>
 
   <!-- TOP HUD -->
   <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
@@ -2052,7 +2056,190 @@
     }
 
     // =========================================================================
-    // 9. CHAT WITH EMOTICONS & HUD
+    // 9. ONLINE MULTIPLAYER (Supabase Realtime Presence + Broadcast)
+    // =========================================================================
+    // Isi dua nilai ini menggunakan Project URL dan anon/public key dari Supabase.
+    // JANGAN pernah menggunakan service_role key di browser.
+    const MULTIPLAYER_CONFIG = {
+      supabaseUrl: 'https://hwbmmsutzxzkxmhnnpulm.supabase.co',
+      supabaseAnonKey: 'sb_publishable_CQMMCFWeYoZcrKbrjMPXeg_s_hdR5c9',
+      channelName: 'sbk3d-open-world-v1'
+    };
+    let multiplayerClient = null;
+    let multiplayerChannel = null;
+    let multiplayerReady = false;
+    let lastNetworkSend = 0;
+    let lastNetworkX = null;
+    let lastNetworkZ = null;
+    const remotePlayers = new Map();
+    const MULTIPLAYER_SEND_INTERVAL = 100;
+    const MULTIPLAYER_STALE_MS = 15000;
+
+    function multiplayerStatus(message, online = false) {
+      const el = document.getElementById('multiplayer-status');
+      if (!el) return;
+      el.textContent = message;
+      el.className = `fixed top-[4.5rem] left-3 z-20 rbx-panel px-3 py-1.5 text-[11px] font-extrabold pointer-events-none ${online ? 'text-emerald-300' : 'text-amber-300'}`;
+    }
+
+    function getGuestName() {
+      let saved = '';
+      try { saved = localStorage.getItem('sbk3d_guest_name') || ''; } catch (_) {}
+      let name = saved || state.playerName || '';
+      if (!saved || !name || name === 'Explorer') {
+        const entered = window.prompt('Masukkan nama Guest untuk bermain online:', name === 'Explorer' ? '' : name);
+        if (entered && entered.trim()) name = entered.trim();
+      }
+      name = String(name || 'Guest').replace(/[<>]/g, '').trim().slice(0, 18) || 'Guest';
+      state.playerName = name;
+      try { localStorage.setItem('sbk3d_guest_name', name); } catch (_) {}
+      return name;
+    }
+
+    function makeRemoteAvatar(player) {
+      const charObj = DEFAULT_CHARACTERS.find(c => c.id === player.characterId) || DEFAULT_CHARACTERS[0];
+      const equip = { weapon: 'item_1', pickaxe: null, shield: null, shirt: null, pants: null, shoes: null, hat: null, pet: null };
+      const group = buildCharacterModel(charObj, equip, false);
+      group.position.set(Number(player.x) || 0, Number(player.y) || 0, Number(player.z) || 0);
+      group.rotation.y = Number(player.rotationY) || 0;
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = 512; labelCanvas.height = 128;
+      const ctx = labelCanvas.getContext('2d');
+      ctx.fillStyle = 'rgba(15,23,42,0.88)';
+      ctx.beginPath(); ctx.roundRect(8, 8, 496, 112, 28); ctx.fill();
+      ctx.font = 'bold 46px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff'; ctx.fillText(String(player.name || 'Guest').slice(0,18), 256, 64);
+      const texture = new THREE.CanvasTexture(labelCanvas);
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+      label.scale.set(3.2, 0.8, 1); label.position.set(0, 3.35, 0); group.add(label);
+      group.userData.remoteLabelTexture = texture;
+      return group;
+    }
+
+    function upsertRemotePlayer(player) {
+      if (!player || !player.id || player.id === window.__sbk3dPlayerId || player.playerId === window.__sbk3dPlayerId) return;
+      const id = String(player.id);
+      let entry = remotePlayers.get(id);
+      if (!entry) {
+        const mesh = makeRemoteAvatar(player);
+        scene.add(mesh);
+        entry = { mesh, target: new THREE.Vector3(Number(player.x)||0, Number(player.y)||0, Number(player.z)||0), rotationY: Number(player.rotationY)||0, lastSeen: Date.now(), name: player.name || 'Guest' };
+        remotePlayers.set(id, entry);
+      }
+      entry.target.set(Number(player.x)||0, Number(player.y)||0, Number(player.z)||0);
+      entry.rotationY = Number(player.rotationY)||0;
+      entry.lastSeen = Date.now();
+      entry.name = player.name || entry.name;
+    }
+
+    function removeRemotePlayer(id) {
+      const entry = remotePlayers.get(String(id));
+      if (!entry) return;
+      if (scene && entry.mesh) scene.remove(entry.mesh);
+      if (entry.mesh?.userData?.remoteLabelTexture) entry.mesh.userData.remoteLabelTexture.dispose();
+      remotePlayers.delete(String(id));
+    }
+
+    function syncPresencePlayers() {
+      if (!multiplayerChannel) return;
+      const presence = multiplayerChannel.presenceState();
+      const active = new Set();
+      Object.values(presence).flat().forEach(p => {
+        if (p && p.playerId && p.playerId !== window.__sbk3dPlayerId) {
+          active.add(String(p.playerId)); upsertRemotePlayer(p);
+        }
+      });
+      for (const id of [...remotePlayers.keys()]) if (!active.has(id)) removeRemotePlayer(id);
+      const count = Object.keys(presence).length;
+      multiplayerStatus(`🌐 ${count} pemain di pulau`, true);
+    }
+
+    async function connectMultiplayer() {
+      const cfg = MULTIPLAYER_CONFIG;
+      if (!cfg.supabaseUrl.startsWith('https://') || cfg.supabaseAnonKey.includes('YOUR_')) {
+        multiplayerStatus('⚙️ Multiplayer perlu konfigurasi Supabase');
+        return;
+      }
+      if (!window.supabase?.createClient) {
+        multiplayerStatus('⚠️ Library multiplayer gagal dimuat'); return;
+      }
+      try {
+        // Guest identity is local to this browser; no password or account is required.
+        getGuestName();
+        updateHUD();
+        multiplayerClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+        });
+        const playerId = (crypto.randomUUID ? crypto.randomUUID() : `guest-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        window.__sbk3dPlayerId = playerId;
+        multiplayerChannel = multiplayerClient.channel(cfg.channelName, {
+          config: { presence: { key: playerId }, broadcast: { self: false } }
+        });
+        multiplayerChannel
+          .on('presence', { event: 'sync' }, syncPresencePlayers)
+          .on('presence', { event: 'join' }, ({ newPresences }) => newPresences.forEach(upsertRemotePlayer))
+          .on('presence', { event: 'leave' }, ({ key }) => removeRemotePlayer(key))
+          .on('broadcast', { event: 'player-state' }, ({ payload }) => upsertRemotePlayer(payload))
+          .on('broadcast', { event: 'chat' }, ({ payload }) => {
+            if (payload && payload.name && payload.text) pushChatLine(payload.name, payload.text, false, false);
+          });
+        await multiplayerChannel.subscribe(async status => {
+          if (status === 'SUBSCRIBED') {
+            multiplayerReady = true;
+            await publishPlayerState(true);
+            multiplayerStatus('🌐 Terhubung • 1 pemain di pulau', true);
+            syncPresencePlayers();
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            multiplayerReady = false;
+            multiplayerStatus('⚠️ Koneksi multiplayer terputus');
+          }
+        });
+      } catch (err) {
+        console.error('Multiplayer connection error:', err);
+        multiplayerReady = false;
+        multiplayerStatus('⚠️ Gagal terhubung ke server multiplayer');
+      }
+    }
+
+    async function publishPlayerState(force = false) {
+      if (!multiplayerReady || !multiplayerChannel || !playerGroup) return;
+      const now = performance.now();
+      if (!force && now - lastNetworkSend < MULTIPLAYER_SEND_INTERVAL) return;
+      if (!force && lastNetworkX !== null && Math.hypot(playerPos.x-lastNetworkX, playerPos.z-lastNetworkZ) < 0.035 && now-lastNetworkSend < 1000) return;
+      lastNetworkSend = now; lastNetworkX = playerPos.x; lastNetworkZ = playerPos.z;
+      const payload = {
+        id: window.__sbk3dPlayerId, playerId: window.__sbk3dPlayerId,
+        name: state.playerName, characterId: state.characterId,
+        x: Number(playerPos.x.toFixed(3)), y: Number(playerPos.y.toFixed(3)), z: Number(playerPos.z.toFixed(3)),
+        rotationY: Number((playerGroup.rotation.y || 0).toFixed(3)), updatedAt: Date.now()
+      };
+      try {
+        await multiplayerChannel.track(payload);
+        await multiplayerChannel.send({ type: 'broadcast', event: 'player-state', payload });
+      } catch (err) { console.warn('Player sync failed:', err); }
+    }
+
+    async function sendOnlineChat(name, text) {
+      if (!multiplayerReady || !multiplayerChannel) return;
+      try { await multiplayerChannel.send({ type: 'broadcast', event: 'chat', payload: { name, text, sentAt: Date.now() } }); }
+      catch (err) { console.warn('Online chat failed:', err); }
+    }
+
+    function updateRemotePlayers(dt) {
+      const now = Date.now();
+      for (const [id, entry] of remotePlayers) {
+        if (now - entry.lastSeen > MULTIPLAYER_STALE_MS) { removeRemotePlayer(id); continue; }
+        entry.mesh.position.lerp(entry.target, Math.min(1, dt * 12));
+        entry.mesh.rotation.y += (entry.rotationY - entry.mesh.rotation.y) * Math.min(1, dt * 10);
+      }
+    }
+
+    window.addEventListener('beforeunload', () => {
+      try { if (multiplayerChannel) multiplayerClient.removeChannel(multiplayerChannel); } catch (_) {}
+    });
+
+    // =========================================================================
+    // 10. CHAT WITH EMOTICONS & HUD
     // =========================================================================
     const chatChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('sbk3d_chat_channel') : null;
     if (chatChannel) {
@@ -2077,32 +2264,29 @@
       if (!text) return;
       inp.value = '';
       sfxClick();
-      pushChatLine(state.playerName, text, true);
-      if (chatChannel) {
-        chatChannel.postMessage({ sender: state.playerName, text });
-      }
+      pushChatLine(state.playerName, text, true, true);
+      if (chatChannel) chatChannel.postMessage({ sender: state.playerName, text });
+      sendOnlineChat(state.playerName, text);
     }
 
-    function pushChatLine(sender, text, isSelf) {
+    function pushChatLine(sender, text, isSelf, allowLocalEcho = false) {
       state.chatHistory.push({ sender, text });
       if (state.chatHistory.length > 40) state.chatHistory.shift();
       renderChatMessages();
-      if (isSelf) {
-        setTimeout(() => {
-          const replies = ['Seru banget! 🎉', 'Semangat belajar Spelling Bee! 🐝', 'Ayo berburu & menambang! ⛏️', 'Keren pet-nya! 😄'];
-          const r = replies[Math.floor(Math.random() * replies.length)];
-          state.chatHistory.push({ sender: 'Teman 3D', text: r });
-          renderChatMessages();
-        }, 900);
-      }
+    }
+
+    function escapeChatText(value) {
+      return String(value ?? '').replace(/[&<>\"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;'
+      }[ch]));
     }
 
     function renderChatMessages() {
       const box = document.getElementById('chat-messages');
       box.innerHTML = state.chatHistory.map(m => `
         <div class="bg-slate-900/85 px-2.5 py-1.5 rounded-xl border border-white/10">
-          <span class="font-extrabold text-amber-300">${m.sender}:</span>
-          <span class="text-slate-100 ml-1">${m.text}</span>
+          <span class="font-extrabold text-amber-300">${escapeChatText(m.sender)}:</span>
+          <span class="text-slate-100 ml-1">${escapeChatText(m.text)}</span>
         </div>
       `).join('');
       box.scrollTop = box.scrollHeight;
@@ -2255,6 +2439,8 @@
         playerGroup.position.copy(playerPos);
         if (rareAuraRing) rareAuraRing.rotation.z += dt * 2.5;
       }
+      publishPlayerState(false);
+      updateRemotePlayers(dt);
 
       if (vehicleMeshGroup) {
         vehicleMeshGroup.position.set(playerPos.x, 0, playerPos.z);
@@ -2361,6 +2547,7 @@
 
     window.onload = function () {
       loadState();
+      getGuestName();
       const vg = document.getElementById('voice-gender-select');
       if (vg) vg.value = state.voiceGender;
       const ib = document.getElementById('island-biome-select');
@@ -2379,6 +2566,7 @@
       updateHUD();
       renderChatMessages();
       initThreeWorld();
+      connectMultiplayer();
       if ('speechSynthesis' in window) {
         window.speechSynthesis.getVoices();
       }
